@@ -1,190 +1,135 @@
-const GEMINI_MODELS = [
-  'gemini-3.5-flash-lite',
-  'gemini-3.5-flash',
-  'gemini-3-flash'
-];
-
-const SPF_PATTERNS = {
-  'SparkPost': ['sparkpostmail.com', 'spmailtechno.com', 'sparkpost'],
-  'SendGrid': ['sendgrid.net', 'sendgrid.com'],
-  'Mailchimp': ['mcsv.net', 'mailchimp.com', 'mandrillapp.com'],
-  'Amazon SES': ['amazonses.com'],
-  'Brevo': ['sendinblue.com', 'brevo.com', 'spf.brevo.com'],
-  'Klaviyo': ['klaviyo.com', 'klaviyomail.com'],
-  'Mailgun': ['mailgun.org'],
-  'Postmark': ['postmarkapp.com', 'mtasv.net'],
-  'HubSpot': ['hubspotemail.net', 'hubspot.com'],
-  'ActiveCampaign': ['activehosted.com', 'emsd1.com'],
-  'ConvertKit': ['convertkit.com', 'ck.page'],
-  'Constant Contact': ['constantcontact.com', 'ccsend.com'],
-  'Salesforce': ['exacttarget.com', 'salesforce.com'],
-  'Marketo': ['mktomail.com', 'marketo.com']
-};
-
-async function detectEspViaDns(domain) {
-  try {
-    const cleanDomain = domain.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
-    const dnsRes = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(cleanDomain)}&type=TXT`, {
-      signal: AbortSignal.timeout(4000)
-    });
-    const dnsData = await dnsRes.json();
-    const txtRecords = (dnsData.Answer || []).map(a => a.data.toLowerCase()).join(' ');
-
-    const detected = [];
-    for (const [espName, patterns] of Object.entries(SPF_PATTERNS)) {
-      if (patterns.some(p => txtRecords.includes(p))) {
-        detected.push(espName);
-      }
-    }
-    return detected;
-  } catch (_) {
-    return [];
-  }
-}
-
-async function callGeminiWithFallback(geminiKey, prompt, isJson = true) {
-  let lastError = 'All Gemini models failed';
-
-  for (const model of GEMINI_MODELS) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`;
-    try {
-      const body = {
-        contents: [{ parts: [{ text: prompt }] }],
-        ...(isJson ? { generationConfig: { responseMimeType: 'application/json' } } : {})
-      };
-
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(12000)
-      });
-
-      const data = await res.json();
-      if (res.ok && data.candidates?.[0]?.content?.parts?.[0]?.text) {
-        return { text: data.candidates[0].content.parts[0].text, usedModel: model };
-      }
-      lastError = data.error?.message || `HTTP ${res.status} on ${model}`;
-      if (res.status === 400 && lastError.toLowerCase().includes('api key')) throw new Error(lastError);
-    } catch (err) {
-      lastError = err.message;
-      if (lastError.toLowerCase().includes('api key')) throw err;
-    }
-  }
-  throw new Error(lastError);
-}
-
-async function verifyUrlHasEmailForm(url) {
-  try {
-    const res = await fetch(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36',
-        'Accept': 'text/html'
-      },
-      signal: AbortSignal.timeout(5000)
-    });
-    if (!res.ok) return null;
-    const html = await res.text();
-    if (/type=["']email["']|name=["'][^"']*mail/i.test(html)) {
-      return res.url || url;
-    }
-    return null;
-  } catch (_) {
-    return null;
-  }
-}
-
 export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
 
-  const { mode, urls, esp, geminiKey } = req.body;
-  if (!geminiKey) return res.status(400).json({ error: 'Gemini API Key is required' });
+  const { mode, esp, urls, geminiKey, count } = req.body;
+  if (!geminiKey) {
+    return res.status(400).json({ error: 'Missing Gemini API Key' });
+  }
 
-  try {
-    if (mode === 'discover') {
-      const prompt = `Give me 15 real, active website URLs or newsletter signup pages (e.g. blogs, tech newsletters, SaaS sites, independent publications) that use "${esp}" for email newsletters.
-CRITICAL:
-- Provide real, working root domains or verified newsletter URLs (do NOT invent fake subpaths).
-- Prefer sites with visible HTML newsletter signup forms (Mailchimp, ConvertKit, Substack, Beehiiv, Brevo, WordPress newsletter widgets, etc.).
-Return ONLY a valid JSON array of HTTPS URLs.`;
+  const targetCount = Math.min(Math.max(parseInt(count, 10) || 10, 1), 100);
+  const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash'];
 
-      const { text, usedModel } = await callGeminiWithFallback(geminiKey, prompt, true);
-      const candidates = JSON.parse(text || '[]');
-
-      const verified = await Promise.all(candidates.map(async (u) => {
-        const validUrl = await verifyUrlHasEmailForm(u);
-        if (!validUrl) return null;
-        if (esp && esp !== 'any') {
-          const dnsEsps = await detectEspViaDns(validUrl);
-          if (dnsEsps.length && !dnsEsps.some(d => d.toLowerCase().includes(esp.toLowerCase()))) {
-            return validUrl; // Keep if form exists, full check happens on submit
-          }
+  async function askGemini(promptText) {
+    let lastError = 'No Gemini models responded';
+    for (const model of models) {
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: promptText }] }],
+            generationConfig: { temperature: 0.25 }
+          })
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          lastError = data?.error?.message || `HTTP ${response.status}`;
+          continue;
         }
-        return validUrl;
-      }));
-
-      const validUrls = [...new Set(verified.filter(Boolean))];
-      return res.status(200).json({
-        urls: validUrls.length ? validUrls : candidates.slice(0, 6),
-        model: usedModel
-      });
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        if (text) return { text, model };
+      } catch (err) {
+        lastError = err.message;
+      }
     }
+    throw new Error(lastError);
+  }
 
-    if (mode === 'scan') {
-      const results = [];
-      let activeModel = '';
+  // MODE 1: Discover real newsletter signup URLs by ESP and exact requested count (1 - 100)
+  if (mode === 'discover') {
+    const espFilter = esp && esp !== 'any'
+      ? `that specifically send their newsletters using ${esp}`
+      : 'across popular email service providers (Mailchimp, Klaviyo, Brevo, ConvertKit, Beehiiv, SendGrid, SparkPost)';
 
-      for (const rawUrl of (urls || [])) {
-        const url = rawUrl.startsWith('http') ? rawUrl : `https://${rawUrl}`;
-        const dnsEsps = await detectEspViaDns(url);
+    const prompt = `Provide a list of EXACTLY ${targetCount} real, active, well-known English-language blogs, tech publications, e-commerce brands, or independent newsletters ${espFilter} that have a public email newsletter signup form on their homepage or newsletter page.
+Rules:
+- Return ONLY the full https:// URLs, one per line.
+- Provide up to ${targetCount} unique, real domains.
+- No numbering, no bullet points, no markdown, no explanations.`;
 
+    try {
+      const { text, model } = await askGemini(prompt);
+      const foundUrls = [...new Set(
+        text
+          .split('\n')
+          .map(line => line.trim().replace(/^[-*•\d.)\s]+/, ''))
+          .filter(line => line.startsWith('http://') || line.startsWith('https://'))
+      )].slice(0, targetCount);
+
+      return res.status(200).json({ urls: foundUrls, model, requested: targetCount });
+    } catch (err) {
+      return res.status(500).json({ error: err.message });
+    }
+  }
+
+  // MODE 2: DNS SPF + HTML ESP Audit
+  if (mode === 'scan') {
+    const targetUrls = Array.isArray(urls) ? urls.slice(0, 50) : [];
+    const results = [];
+
+    for (const rawUrl of targetUrls) {
+      const cleanUrl = rawUrl.startsWith('http') ? rawUrl : `https://${rawUrl}`;
+      let hostname = '';
+      try {
+        hostname = new URL(cleanUrl).hostname;
+      } catch (_) {
+        results.push({ url: cleanUrl, esp: 'Invalid URL', endpoint: '-', ready: false });
+        continue;
+      }
+
+      let spfRecords = '';
+      try {
+        const dnsRes = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(hostname)}&type=TXT`);
+        const dnsJson = await dnsRes.json();
+        spfRecords = (dnsJson.Answer || []).map(a => a.data).join(' | ');
+      } catch (_) {}
+
+      let htmlSnippet = '';
+      let hasEmailForm = false;
+      try {
+        const pageRes = await fetch(cleanUrl, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36' },
+          signal: AbortSignal.timeout(7000)
+        });
+        const html = await pageRes.text();
+        hasEmailForm = /type=["']email["']|newsletter|subscribe/i.test(html);
+        htmlSnippet = html.slice(0, 12000);
+      } catch (_) {}
+
+      let detectedEsp = 'Unknown';
+      let endpoint = hostname;
+
+      if (/sparkpostmail\.com/i.test(spfRecords)) { detectedEsp = 'SparkPost'; endpoint = 'spf.sparkpostmail.com'; }
+      else if (/sendgrid\.net/i.test(spfRecords)) { detectedEsp = 'SendGrid'; endpoint = 'sendgrid.net'; }
+      else if (/mcsv\.net|list-manage\.com/i.test(spfRecords + htmlSnippet)) { detectedEsp = 'Mailchimp'; endpoint = 'list-manage.com'; }
+      else if (/amazonses\.com/i.test(spfRecords)) { detectedEsp = 'Amazon SES'; endpoint = 'amazonses.com'; }
+      else if (/sendinblue\.com|brevo\.com/i.test(spfRecords + htmlSnippet)) { detectedEsp = 'Brevo'; endpoint = 'brevo.com'; }
+      else if (/klaviyo/i.test(spfRecords + htmlSnippet)) { detectedEsp = 'Klaviyo'; endpoint = 'klaviyo.com'; }
+      else if (/mailgun\.org/i.test(spfRecords)) { detectedEsp = 'Mailgun'; endpoint = 'mailgun.org'; }
+      else if (/hubspotemail\.net|hsforms/i.test(spfRecords + htmlSnippet)) { detectedEsp = 'HubSpot'; endpoint = 'hsforms.com'; }
+      else if (/activehosted\.com/i.test(spfRecords + htmlSnippet)) { detectedEsp = 'ActiveCampaign'; endpoint = 'activehosted.com'; }
+      else {
         try {
-          const siteRes = await fetch(url, {
-            headers: {
-              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36',
-              'Accept': 'text/html'
-            },
-            signal: AbortSignal.timeout(7000)
-          });
-          const html = await siteRes.text();
-          const hasForm = /type=["']email["']|name=["'][^"']*mail/i.test(html);
-          const formsMatch = html.match(/<form[\s\S]*?<\/form>/gi) || [];
-          const relevantHtml = (formsMatch.join('\n') + '\n' + html.slice(-12000)).slice(0, 20000);
-
-          const prompt = `Analyze this HTML from ${url}. DNS SPF already detected: [${dnsEsps.join(', ') || 'None'}].
-Identify the exact Email Service Provider (ESP) used for newsletters and the form action URL.
-Return ONLY valid JSON: {"esp": "Name", "endpoint": "/form-action", "ready": ${hasForm}}
-
-HTML:
-${relevantHtml}`;
-
-          const { text, usedModel } = await callGeminiWithFallback(geminiKey, prompt, true);
-          activeModel = usedModel;
-          const parsed = JSON.parse(text || '{}');
-
-          const finalEsp = dnsEsps.length ? `${dnsEsps.join(' + ')} (DNS Verified)` : (parsed.esp || 'Unknown');
-
-          results.push({
-            url,
-            esp: finalEsp,
-            endpoint: parsed.endpoint || '/newsletter',
-            ready: hasForm
-          });
-        } catch (err) {
-          results.push({
-            url,
-            esp: dnsEsps.length ? `${dnsEsps.join(' + ')} (DNS Only)` : 'Blocked / Timeout',
-            endpoint: '-',
-            ready: false
-          });
+          const { text } = await askGemini(`Identify the Email Service Provider (ESP) for domain ${hostname}. SPF TXT: "${spfRecords.slice(0, 500)}". Reply with ONLY the ESP name (e.g., Mailchimp, SparkPost, SendGrid, Klaviyo, Brevo, Amazon SES, or Local SMTP).`);
+          detectedEsp = text.trim().split('\n')[0].slice(0, 30) || 'Local SMTP';
+        } catch (_) {
+          detectedEsp = 'Local SMTP';
         }
       }
 
-      return res.status(200).json({ results, model: activeModel });
+      results.push({
+        url: cleanUrl,
+        esp: detectedEsp,
+        endpoint,
+        ready: hasEmailForm
+      });
     }
 
-    return res.status(400).json({ error: 'Invalid mode' });
-  } catch (error) {
-    return res.status(500).json({ error: error.message });
+    return res.status(200).json({ results });
   }
+
+  return res.status(400).json({ error: 'Invalid mode' });
 }
