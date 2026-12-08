@@ -1,8 +1,7 @@
 const GEMINI_MODELS = [
   'gemini-3.5-flash-lite',
   'gemini-3.5-flash',
-  'gemini-3-flash',
-  'gemini-2.5-flash-lite'
+  'gemini-3-flash'
 ];
 
 async function callGeminiWithFallback(geminiKey, prompt) {
@@ -56,7 +55,6 @@ async function fetchHtmlSmart(url) {
   let html = await res.text();
   let finalUrl = res.url || url;
 
-  // If homepage has no email input, automatically check /newsletter or /subscribe
   const hasEmailInput = /type=["']email["']|name=["'][^"']*mail/i.test(html);
   if (!hasEmailInput) {
     const base = new URL(finalUrl).origin;
@@ -80,12 +78,10 @@ async function fetchHtmlSmart(url) {
 }
 
 function extractFormContext(html) {
-  // Extract all <form> blocks + script mentions of ESPs + footer HTML
   const forms = html.match(/<form[\s\S]*?<\/form>/gi) || [];
   const scripts = (html.match(/<script[^>]*src=["'][^"']+["'][^>]*>/gi) || []).join('\n');
   const footer = html.slice(-14000);
-  const combined = `SCRIPTS:\n${scripts}\n\nFORMS:\n${forms.join('\n---\n')}\n\nFOOTER:\n${footer}`;
-  return combined.slice(0, 26000);
+  return `SCRIPTS:\n${scripts}\n\nFORMS:\n${forms.join('\n---\n')}\n\nFOOTER:\n${footer}`.slice(0, 26000);
 }
 
 export default async function handler(req, res) {
@@ -109,7 +105,7 @@ export default async function handler(req, res) {
         status: 'failed',
         email,
         url: targetUrl,
-        reason: `Site blocked request (HTTP ${page.status})`
+        reason: `Site returned HTTP ${page.status}`
       });
     }
 
@@ -148,23 +144,8 @@ ${extractedContext}`;
         email,
         url: page.finalUrl,
         model: usedModel,
-        reason: 'No HTML signup form found on page or /newsletter'
+        reason: 'No static HTML form (JS-only popup)'
       });
-    }
-
-    // Check ESP match only if strictly mismatched and user didn't choose 'any'
-    if (esp && esp !== 'any' && formInfo.detectedEsp) {
-      const det = formInfo.detectedEsp.toLowerCase();
-      const reqEsp = esp.toLowerCase();
-      if (det !== 'custom' && det !== 'unknown' && !det.includes(reqEsp) && !reqEsp.includes(det)) {
-        return res.status(200).json({
-          status: 'failed',
-          email,
-          url: page.finalUrl,
-          model: usedModel,
-          reason: `Uses ${formInfo.detectedEsp} instead of ${esp}`
-        });
-      }
     }
 
     const formData = new URLSearchParams();
@@ -180,7 +161,7 @@ ${extractedContext}`;
     const fetchOpts = {
       method,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36',
         'Referer': page.finalUrl,
         'Origin': new URL(page.finalUrl).origin
       },
