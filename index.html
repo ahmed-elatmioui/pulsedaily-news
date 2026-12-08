@@ -3,81 +3,145 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PulseDaily — AI Newsletter & ESP Automation</title>
+    <title>PulseDaily AI — Autonomous ESP & Newsletter Engine</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <style>
-        body { background-color: #090d16; color: #e2e8f0; font-family: 'Inter', system-ui, sans-serif; }
-        .glass { background: rgba(17, 24, 39, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(55, 65, 81, 0.5); }
+        body {
+            background-color: #05070e;
+            color: #f1f5f9;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-image:
+                radial-gradient(circle at 15% 10%, rgba(99, 102, 241, 0.14) 0%, transparent 40%),
+                radial-gradient(circle at 85% 20%, rgba(6, 182, 212, 0.12) 0%, transparent 40%),
+                radial-gradient(circle at 50% 90%, rgba(168, 85, 247, 0.08) 0%, transparent 45%);
+        }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        .card-glass {
+            background: linear-gradient(145deg, rgba(15, 23, 42, 0.78), rgba(9, 13, 24, 0.92));
+            backdrop-filter: blur(18px);
+            border: 1px solid rgba(148, 163, 184, 0.12);
+            box-shadow: 0 20px 50px -15px rgba(0, 0, 0, 0.7);
+        }
+        .input-dark {
+            background: rgba(3, 6, 15, 0.85);
+            border: 1px solid rgba(71, 85, 105, 0.4);
+            transition: all 0.2s ease;
+        }
+        .input-dark:focus {
+            border-color: #38bdf8;
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+            outline: none;
+        }
+        .esp-pill.active {
+            background: linear-gradient(135deg, rgba(79, 70, 229, 0.35), rgba(6, 182, 212, 0.25));
+            border-color: #38bdf8;
+            color: #ffffff;
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.2);
+        }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 999px; }
     </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200">
 
-    <!-- Navbar -->
-    <nav class="border-b border-slate-800 bg-slate-900/80 sticky top-0 z-50 backdrop-blur-md">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-lg bg-gradient-to-tr from-indigo-600 to-cyan-500 flex items-center justify-center shadow-lg">
-                    <i class="fa-solid fa-paper-plane text-white text-sm"></i>
+    <!-- Top Floating Header -->
+    <header class="sticky top-0 z-50 border-b border-white/[0.06] bg-[#05070e]/80 backdrop-blur-xl">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 py-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-3.5">
+                <div class="relative w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                    <i class="fa-solid fa-paper-plane text-white text-base"></i>
+                    <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#05070e]"></span>
                 </div>
                 <div>
-                    <h1 class="font-bold text-lg tracking-tight text-white">Pulse<span class="text-cyan-400">Daily</span></h1>
-                    <p class="text-[11px] text-slate-400 -mt-1">AI-Powered ESP Newsletter Engine</p>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-extrabold text-xl tracking-tight text-white">Pulse<span class="bg-gradient-to-r from-cyan-400 to-indigo-400 bg-clip-text text-transparent">Daily</span></h1>
+                        <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">AI Auto-Switch</span>
+                    </div>
+                    <p class="text-xs text-slate-400">Autonomous ESP Discovery & Newsletter Opt-In Studio</p>
                 </div>
             </div>
 
             <div class="flex items-center gap-3">
-                <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700 text-xs">
+                <div class="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] text-xs">
                     <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-                    <span id="statusText" class="text-slate-300">Set Gemini Key</span>
+                    <span id="statusText" class="text-slate-300 font-medium">API Key Required</span>
                 </div>
-                <button onclick="toggleConfigModal()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition flex items-center gap-1.5">
-                    <i class="fa-solid fa-key"></i> Gemini API Key
+                <button onclick="toggleConfigModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-semibold shadow-lg shadow-indigo-500/20 transition flex items-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-key"></i> <span>Gemini Key</span>
                 </button>
             </div>
         </div>
-    </nav>
+    </header>
 
-    <!-- Main Container -->
+    <!-- Main Workspace -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        
-        <!-- Tabs -->
-        <div class="flex gap-2 mb-6 bg-slate-900/90 p-1.5 rounded-xl border border-slate-800 w-fit">
-            <button id="tabSubscribe" onclick="switchTab('subscribe')" class="px-5 py-2.5 rounded-lg text-sm font-medium bg-indigo-600 text-white shadow transition flex items-center gap-2">
-                <i class="fa-solid fa-bolt"></i> Auto-Subscribe
-            </button>
-            <button id="tabScanner" onclick="switchTab('scanner')" class="px-5 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition flex items-center gap-2">
-                <i class="fa-solid fa-radar"></i> AI ESP Scanner
-            </button>
+
+        <!-- Navigation Pills & Active Model Indicator -->
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-7">
+            <div class="inline-flex p-1.5 rounded-2xl bg-white/[0.03] border border-white/[0.07]">
+                <button id="tabSubscribe" onclick="switchTab('subscribe')" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-indigo-600 to-cyan-600 text-white shadow-lg transition flex items-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-bolt"></i> Auto-Subscribe Studio
+                </button>
+                <button id="tabScanner" onclick="switchTab('scanner')" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition flex items-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-radar"></i> AI ESP Detector
+                </button>
+            </div>
+
+            <div class="flex items-center gap-2 text-xs text-slate-400 bg-white/[0.02] border border-white/[0.06] px-3.5 py-2 rounded-xl">
+                <i class="fa-solid fa-microchip text-cyan-400"></i>
+                <span>Active Engine:</span>
+                <span id="activeModelBadge" class="mono text-cyan-300 font-medium">gemini-3.5-flash-lite (Auto-Fallback)</span>
+            </div>
         </div>
 
-        <!-- TAB 1: AUTO-SUBSCRIBE -->
-        <div id="viewSubscribe" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div class="lg:col-span-5 space-y-5">
-                <div class="glass rounded-2xl p-6 shadow-xl">
-                    <h2 class="text-base font-semibold text-white mb-4 flex items-center gap-2">
-                        <i class="fa-solid fa-sliders text-cyan-400"></i> Subscription Setup
-                    </h2>
-
-                    <!-- Email Input -->
-                    <div class="mb-4">
-                        <label class="block text-xs font-medium text-slate-300 mb-1.5">
-                            Your Email Address (or multiple, one per line)
-                        </label>
-                        <textarea id="targetEmails" rows="3" placeholder="example@yourdomain.com"
-                            class="w-full rounded-xl bg-slate-950/90 border border-slate-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none transition"></textarea>
+        <!-- TAB 1: AUTO-SUBSCRIBE STUDIO -->
+        <div id="viewSubscribe" class="grid grid-cols-1 lg:grid-cols-12 gap-7">
+            
+            <!-- Left Column: Controls -->
+            <div class="lg:col-span-5 space-y-6">
+                <div class="card-glass rounded-3xl p-6 sm:p-7">
+                    
+                    <!-- Step 1: Emails -->
+                    <div class="mb-6">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                                <span class="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-[11px]">1</span>
+                                Target Email Box(es)
+                            </label>
+                            <span id="emailCountLabel" class="text-[11px] text-slate-500">0 emails</span>
+                        </div>
+                        <textarea id="targetEmails" oninput="updateCounts()" rows="3" placeholder="yourname@domain.com&#10;secondbox@domain.com"
+                            class="w-full rounded-2xl input-dark px-4 py-3 text-sm text-white placeholder-slate-600 mono"></textarea>
                     </div>
 
-                    <!-- ESP Selector -->
-                    <div class="mb-4">
-                        <label class="block text-xs font-medium text-slate-300 mb-1.5">
-                            Choose Technology (ESP / SMTP)
-                        </label>
-                        <select id="espSelect"
-                            class="w-full rounded-xl bg-slate-950/90 border border-slate-700 px-3.5 py-3 text-sm text-white focus:border-cyan-500 focus:outline-none transition">
-                            <option value="any">Any Technology (All Newsletters)</option>
-                            <optgroup label="Marketing ESPs">
-                                <option value="Mailchimp">Mailchimp</option>
+                    <!-- Step 2: Technology Selector with Quick Filter -->
+                    <div class="mb-6">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                                <span class="w-5 h-5 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center text-[11px]">2</span>
+                                Select ESP / Technology
+                            </label>
+                        </div>
+
+                        <!-- Quick Popular Chips -->
+                        <div class="flex flex-wrap gap-1.5 mb-2.5" id="quickEspChips">
+                            <button type="button" onclick="selectQuickEsp('Mailchimp', this)" class="esp-pill active text-[11px] font-medium px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.03] text-slate-300 hover:border-cyan-400/50 transition cursor-pointer">Mailchimp</button>
+                            <button type="button" onclick="selectQuickEsp('SparkPost', this)" class="esp-pill text-[11px] font-medium px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.03] text-slate-300 hover:border-cyan-400/50 transition cursor-pointer">SparkPost</button>
+                            <button type="button" onclick="selectQuickEsp('SendGrid', this)" class="esp-pill text-[11px] font-medium px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.03] text-slate-300 hover:border-cyan-400/50 transition cursor-pointer">SendGrid</button>
+                            <button type="button" onclick="selectQuickEsp('Brevo', this)" class="esp-pill text-[11px] font-medium px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.03] text-slate-300 hover:border-cyan-400/50 transition cursor-pointer">Brevo</button>
+                            <button type="button" onclick="selectQuickEsp('Klaviyo', this)" class="esp-pill text-[11px] font-medium px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.03] text-slate-300 hover:border-cyan-400/50 transition cursor-pointer">Klaviyo</button>
+                            <button type="button" onclick="selectQuickEsp('Amazon SES', this)" class="esp-pill text-[11px] font-medium px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.03] text-slate-300 hover:border-cyan-400/50 transition cursor-pointer">Amazon SES</button>
+                            <button type="button" onclick="selectQuickEsp('Local SMTP', this)" class="esp-pill text-[11px] font-medium px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.03] text-slate-300 hover:border-cyan-400/50 transition cursor-pointer">Local SMTP</button>
+                        </div>
+
+                        <select id="espSelect" onchange="syncChipsWithSelect()"
+                            class="w-full rounded-2xl input-dark px-4 py-3 text-sm text-white font-medium">
+                            <option value="any">All Technologies (Universal Mode)</option>
+                            <optgroup label="Marketing & Newsletter ESPs">
+                                <option value="Mailchimp" selected>Mailchimp</option>
                                 <option value="Klaviyo">Klaviyo</option>
                                 <option value="Brevo">Brevo (Sendinblue)</option>
                                 <option value="ActiveCampaign">ActiveCampaign</option>
@@ -89,16 +153,19 @@
                                 <option value="Campaign Monitor">Campaign Monitor</option>
                                 <option value="MailerLite">MailerLite</option>
                                 <option value="Omnisend">Omnisend</option>
+                                <option value="Beehiiv">Beehiiv</option>
+                                <option value="Substack">Substack</option>
                             </optgroup>
                             <optgroup label="Transactional & Cloud SMTP">
-                                <option value="SparkPost">SparkPost</option>
-                                <option value="SendGrid">SendGrid</option>
+                                <option value="SparkPost">SparkPost (Bird)</option>
+                                <option value="SendGrid">Twilio SendGrid</option>
                                 <option value="Amazon SES">Amazon SES</option>
                                 <option value="Mailgun">Mailgun</option>
                                 <option value="Postmark">Postmark</option>
                                 <option value="Mailjet">Mailjet</option>
+                                <option value="Elastic Email">Elastic Email</option>
                             </optgroup>
-                            <optgroup label="Enterprise & Local">
+                            <optgroup label="Enterprise & Self-Hosted">
                                 <option value="Salesforce Marketing Cloud">Salesforce Marketing Cloud</option>
                                 <option value="Adobe Marketo">Adobe Marketo</option>
                                 <option value="Local SMTP">Local / Custom SMTP (PowerMTA / Mautic)</option>
@@ -106,120 +173,157 @@
                         </select>
                     </div>
 
-                    <!-- Target URLs + Gemini Auto-Discover Button -->
-                    <div class="mb-5">
-                        <div class="flex justify-between items-center mb-1.5">
-                            <label class="block text-xs font-medium text-slate-300">
-                                Target Website URLs
+                    <!-- Step 3: Target Sites -->
+                    <div class="mb-6">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                                <span class="w-5 h-5 rounded-full bg-purple-500/20 text-purple-400 flex items-center justify-center text-[11px]">3</span>
+                                Target Websites
                             </label>
-                            <button id="btnDiscover" onclick="discoverSitesWithGemini()" class="text-[11px] bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-400 border border-cyan-500/30 px-2.5 py-1 rounded-lg transition flex items-center gap-1">
-                                <i class="fa-solid fa-wand-magic-sparkles"></i> Find Sites with Gemini AI
+                            <button id="btnDiscover" onclick="discoverSitesWithGemini()" class="text-xs font-semibold bg-gradient-to-r from-cyan-500/20 to-indigo-500/20 hover:from-cyan-500/30 hover:to-indigo-500/30 text-cyan-300 border border-cyan-500/30 px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Find with AI
                             </button>
                         </div>
-                        <textarea id="customUrls" rows="4" placeholder="Paste newsletter URLs here, or click 'Find Sites with Gemini AI' above..."
-                            class="w-full rounded-xl bg-slate-950/90 border border-slate-700 px-3.5 py-2 text-xs text-slate-300 placeholder-slate-600 focus:border-cyan-500 focus:outline-none transition font-mono"></textarea>
+                        <textarea id="customUrls" rows="4" placeholder="Click 'Auto-Find with AI' to populate sites for the chosen ESP, or paste URLs here..."
+                            class="w-full rounded-2xl input-dark px-4 py-3 text-xs text-slate-200 placeholder-slate-600 mono"></textarea>
                     </div>
 
-                    <!-- Buttons -->
+                    <!-- Action Buttons -->
                     <div class="flex gap-3">
-                        <button id="btnStart" onclick="startSubscription()" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white font-semibold text-sm shadow-lg transition flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-play"></i> Start Auto-Subscribe
+                        <button id="btnStart" onclick="startSubscription()" class="flex-1 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 hover:brightness-110 text-white font-bold text-sm shadow-xl shadow-cyan-500/20 transition flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-rocket"></i> Launch Auto-Subscribe
                         </button>
-                        <button id="btnStop" onclick="stopSubscription()" disabled class="py-3 px-4 rounded-xl bg-rose-600/20 border border-rose-500/30 text-rose-400 font-semibold text-sm disabled:opacity-40 hover:bg-rose-600/30 transition">
+                        <button id="btnStop" onclick="stopSubscription()" disabled class="py-3.5 px-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 font-bold text-sm disabled:opacity-30 hover:bg-rose-500/20 transition cursor-pointer" title="Stop">
                             <i class="fa-solid fa-stop"></i>
                         </button>
                     </div>
                 </div>
             </div>
 
-            <!-- Live Logs -->
-            <div class="lg:col-span-7 flex flex-col gap-5">
+            <!-- Right Column: Metrics & Live Terminal -->
+            <div class="lg:col-span-7 flex flex-col gap-6">
+                
+                <!-- KPI Cards -->
                 <div class="grid grid-cols-3 gap-4">
-                    <div class="glass rounded-2xl p-4">
-                        <p class="text-xs text-slate-400">Processed</p>
-                        <p id="statTotal" class="text-2xl font-bold text-white mt-1">0</p>
+                    <div class="card-glass rounded-2xl p-5 relative overflow-hidden">
+                        <div class="flex items-center justify-between">
+                            <p class="text-xs font-medium text-slate-400">Processed</p>
+                            <i class="fa-solid fa-layer-group text-indigo-400/60 text-sm"></i>
+                        </div>
+                        <p id="statTotal" class="text-3xl font-extrabold text-white mt-2">0</p>
                     </div>
-                    <div class="glass rounded-2xl p-4 border-emerald-500/20">
-                        <p class="text-xs text-emerald-400">Subscribed</p>
-                        <p id="statSuccess" class="text-2xl font-bold text-emerald-400 mt-1">0</p>
+                    <div class="card-glass rounded-2xl p-5 border-emerald-500/20 relative overflow-hidden">
+                        <div class="flex items-center justify-between">
+                            <p class="text-xs font-medium text-emerald-400">Subscribed</p>
+                            <i class="fa-solid fa-circle-check text-emerald-400/70 text-sm"></i>
+                        </div>
+                        <p id="statSuccess" class="text-3xl font-extrabold text-emerald-400 mt-2">0</p>
                     </div>
-                    <div class="glass rounded-2xl p-4 border-rose-500/20">
-                        <p class="text-xs text-rose-400">Skipped / Failed</p>
-                        <p id="statFailed" class="text-2xl font-bold text-rose-400 mt-1">0</p>
+                    <div class="card-glass rounded-2xl p-5 border-amber-500/20 relative overflow-hidden">
+                        <div class="flex items-center justify-between">
+                            <p class="text-xs font-medium text-amber-400">Skipped / Protected</p>
+                            <i class="fa-solid fa-shield-halved text-amber-400/70 text-sm"></i>
+                        </div>
+                        <p id="statFailed" class="text-3xl font-extrabold text-amber-400 mt-2">0</p>
                     </div>
                 </div>
 
-                <div class="glass rounded-2xl p-6 flex-1 flex flex-col min-h-[420px]">
-                    <div class="flex items-center justify-between mb-3">
-                        <h3 class="text-sm font-semibold text-white">Live Execution Logs</h3>
+                <!-- Live Terminal Card -->
+                <div class="card-glass rounded-3xl p-6 flex-1 flex flex-col min-h-[440px]">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div class="flex items-center gap-2.5">
+                            <div class="flex gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></span>
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-500/80"></span>
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></span>
+                            </div>
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 ml-1">Live Execution Stream</h3>
+                        </div>
                         <div class="flex gap-2">
-                            <button onclick="exportSuccessLogs()" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Export CSV</button>
-                            <button onclick="clearLogs()" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Clear</button>
+                            <button onclick="exportSuccessLogs()" class="text-xs font-medium px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/25 transition cursor-pointer">
+                                <i class="fa-solid fa-file-csv mr-1"></i> Export CSV
+                            </button>
+                            <button onclick="clearLogs()" class="text-xs font-medium px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border border-white/10 transition cursor-pointer">
+                                Clear
+                            </button>
                         </div>
                     </div>
-                    <div class="w-full bg-slate-900 rounded-full h-2 mb-4 overflow-hidden">
-                        <div id="progressBar" class="bg-gradient-to-r from-indigo-500 to-cyan-400 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+
+                    <!-- Progress Bar -->
+                    <div class="w-full bg-slate-950 rounded-full h-2 mb-4 overflow-hidden border border-white/5">
+                        <div id="progressBar" class="bg-gradient-to-r from-indigo-500 via-blue-500 to-cyan-400 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
                     </div>
-                    <div id="logConsole" class="flex-1 bg-slate-950 rounded-xl p-4 font-mono text-xs overflow-y-auto space-y-2 border border-slate-800 max-h-[340px]">
-                        <div class="text-slate-500">[PulseDaily] Ready. Click "Gemini API Key" in the top-right to connect Gemini AI.</div>
+
+                    <!-- Console Logs -->
+                    <div id="logConsole" class="flex-1 bg-[#03050c] rounded-2xl p-4 mono text-xs overflow-y-auto space-y-2.5 border border-white/[0.06] max-h-[360px]">
+                        <div class="text-slate-400"><span class="text-cyan-400 font-semibold">[System]</span> Ready. Auto-Fallback enabled across Gemini 3.5 Flash-Lite, 3.5 Flash & 3 Flash.</div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- TAB 2: AI SCANNER -->
-        <div id="viewScanner" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div class="lg:col-span-5 glass rounded-2xl p-6">
-                <h2 class="text-base font-semibold text-white mb-2">Gemini AI ESP Scanner</h2>
-                <p class="text-xs text-slate-400 mb-4">Paste website links below. Gemini AI inspects their source HTML to identify the exact ESP and subscription form.</p>
-                <textarea id="scanDomainsInput" rows="9" placeholder="https://example1.com&#10;https://example2.com"
-                    class="w-full rounded-xl bg-slate-950/90 border border-slate-700 p-3.5 text-xs text-white font-mono focus:border-cyan-500 focus:outline-none mb-4"></textarea>
-                <button id="btnScan" onclick="runTechScanner()" class="w-full py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-sm transition">
-                    Scan Websites with Gemini AI
+        <!-- TAB 2: AI ESP DETECTOR -->
+        <div id="viewScanner" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-7">
+            <div class="lg:col-span-5 card-glass rounded-3xl p-6 sm:p-7">
+                <h2 class="text-base font-bold text-white mb-2 flex items-center gap-2">
+                    <i class="fa-solid fa-radar text-cyan-400"></i> Bulk Website ESP Scanner
+                </h2>
+                <p class="text-xs text-slate-400 mb-4 leading-relaxed">
+                    Paste any list of websites below. Gemini AI inspects their source code to detect the exact ESP (Mailchimp, SparkPost, SendGrid, Klaviyo, Brevo...) and extracts the form endpoint.
+                </p>
+                <textarea id="scanDomainsInput" rows="10" placeholder="https://example1.com&#10;https://example2.com&#10;https://example3.com"
+                    class="w-full rounded-2xl input-dark p-4 text-xs text-white mono mb-4"></textarea>
+                <button id="btnScan" onclick="runTechScanner()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:brightness-110 text-white font-bold text-sm shadow-lg transition cursor-pointer">
+                    <i class="fa-solid fa-magnifying-glass-chart mr-1.5"></i> Analyze Websites with AI
                 </button>
             </div>
-            <div class="lg:col-span-7 glass rounded-2xl p-6 overflow-x-auto">
-                <div class="flex justify-between items-center mb-4">
-                    <h3 class="text-sm font-semibold text-white">AI Detection Results</h3>
-                    <button onclick="moveReadyToSubscribe()" class="text-xs px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white">
-                        Send Ready Sites to Auto-Subscribe
+
+            <div class="lg:col-span-7 card-glass rounded-3xl p-6 sm:p-7 overflow-x-auto flex flex-col">
+                <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+                    <h3 class="text-sm font-bold text-white">Detected Infrastructure</h3>
+                    <button onclick="moveReadyToSubscribe()" class="text-xs font-semibold px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer">
+                        <i class="fa-solid fa-arrow-right mr-1"></i> Send Ready Sites to Studio
                     </button>
                 </div>
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400">
-                            <th class="py-2 px-3">Website</th>
-                            <th class="py-2 px-3">Detected ESP</th>
-                            <th class="py-2 px-3">Form Action</th>
-                            <th class="py-2 px-3">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody id="scanResultsTable" class="text-xs divide-y divide-slate-800/60">
-                        <tr><td colspan="4" class="py-8 text-center text-slate-500">No scans yet.</td></tr>
-                    </tbody>
-                </table>
+                <div class="overflow-x-auto flex-1">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-white/10 text-[11px] uppercase tracking-wider text-slate-400">
+                                <th class="py-3 px-3">Website</th>
+                                <th class="py-3 px-3">Detected ESP</th>
+                                <th class="py-3 px-3">Endpoint</th>
+                                <th class="py-3 px-3">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="scanResultsTable" class="text-xs divide-y divide-white/[0.05]">
+                            <tr><td colspan="4" class="py-12 text-center text-slate-500">No websites scanned yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </main>
 
     <!-- Gemini API Key Modal -->
-    <div id="configModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="glass rounded-2xl max-w-md w-full p-6 border border-slate-700 shadow-2xl">
+    <div id="configModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="card-glass rounded-3xl max-w-md w-full p-7 border border-white/15 shadow-2xl">
             <div class="flex justify-between items-center mb-3">
-                <h3 class="text-base font-bold text-white">Configure Gemini API</h3>
-                <button onclick="toggleConfigModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-key text-cyan-400"></i> Gemini API Configuration
+                </h3>
+                <button onclick="toggleConfigModal()" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <p class="text-xs text-slate-400 mb-4">
-                Enter your Google Gemini API Key (from aistudio.google.com). Stored locally in your browser.
+            <p class="text-xs text-slate-400 mb-4 leading-relaxed">
+                Paste your Google AI Studio API Key. If one model hits its quota limit, PulseDaily automatically switches to the next available Gemini model.
             </p>
             <div class="space-y-4">
                 <div>
-                    <label class="block text-xs text-slate-300 mb-1">Gemini API Key</label>
-                    <input id="geminiKeyInput" type="password" placeholder="AIzaSy..." class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white">
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Google Gemini API Key</label>
+                    <input id="geminiKeyInput" type="password" placeholder="AIzaSy..." class="w-full rounded-xl input-dark px-4 py-3 text-sm text-white mono">
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
-                    <button onclick="toggleConfigModal()" class="px-4 py-2 rounded-lg bg-slate-800 text-xs text-slate-300">Cancel</button>
-                    <button onclick="saveGeminiKey()" class="px-4 py-2 rounded-lg bg-indigo-600 text-xs text-white font-semibold">Save Key</button>
+                    <button onclick="toggleConfigModal()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-slate-300 font-medium cursor-pointer">Cancel</button>
+                    <button onclick="saveGeminiKey()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 text-xs text-white font-bold shadow-lg cursor-pointer">Save & Activate</button>
                 </div>
             </div>
         </div>
@@ -238,15 +342,37 @@
 
         function updateKeyStatus(active) {
             document.getElementById('statusDot').className = active ? "w-2 h-2 rounded-full bg-emerald-400" : "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
-            document.getElementById('statusText').textContent = active ? "Gemini AI Ready" : "Set Gemini Key";
+            document.getElementById('statusText').textContent = active ? "Gemini AI Connected" : "API Key Required";
+        }
+
+        function updateCounts() {
+            const emails = document.getElementById('targetEmails').value.trim().split('\n').filter(Boolean);
+            document.getElementById('emailCountLabel').textContent = `${emails.length} email${emails.length === 1 ? '' : 's'}`;
+        }
+
+        function selectQuickEsp(espName, btnEl) {
+            document.getElementById('espSelect').value = espName;
+            document.querySelectorAll('.esp-pill').forEach(el => el.classList.remove('active'));
+            btnEl.classList.add('active');
+        }
+
+        function syncChipsWithSelect() {
+            const val = document.getElementById('espSelect').value;
+            document.querySelectorAll('.esp-pill').forEach(el => {
+                el.classList.toggle('active', el.textContent.trim() === val);
+            });
         }
 
         function switchTab(tab) {
             const isSub = tab === 'subscribe';
             document.getElementById('viewSubscribe').classList.toggle('hidden', !isSub);
             document.getElementById('viewScanner').classList.toggle('hidden', isSub);
-            document.getElementById('tabSubscribe').className = isSub ? "px-5 py-2.5 rounded-lg text-sm font-medium bg-indigo-600 text-white shadow transition flex items-center gap-2" : "px-5 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition flex items-center gap-2";
-            document.getElementById('tabScanner').className = !isSub ? "px-5 py-2.5 rounded-lg text-sm font-medium bg-indigo-600 text-white shadow transition flex items-center gap-2" : "px-5 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition flex items-center gap-2";
+            document.getElementById('tabSubscribe').className = isSub
+                ? "px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-indigo-600 to-cyan-600 text-white shadow-lg transition flex items-center gap-2 cursor-pointer"
+                : "px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition flex items-center gap-2 cursor-pointer";
+            document.getElementById('tabScanner').className = !isSub
+                ? "px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-indigo-600 to-cyan-600 text-white shadow-lg transition flex items-center gap-2 cursor-pointer"
+                : "px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition flex items-center gap-2 cursor-pointer";
         }
 
         function toggleConfigModal() { document.getElementById('configModal').classList.toggle('hidden'); }
@@ -256,7 +382,7 @@
             localStorage.setItem('gemini_api_key', key);
             updateKeyStatus(Boolean(key));
             toggleConfigModal();
-            if (key) addLog('Gemini API Key saved successfully.', 'success');
+            if (key) addLog('Gemini API Key saved. Auto-fallback ready.', 'success');
         }
 
         function addLog(msg, type = 'info') {
@@ -278,8 +404,8 @@
             const esp = document.getElementById('espSelect').value;
             const btn = document.getElementById('btnDiscover');
             btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Searching...';
-            addLog(`Asking Gemini AI to find websites using ${esp}...`, 'info');
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Finding...';
+            addLog(`Searching for ${esp} newsletters via Gemini AI...`, 'info');
 
             try {
                 const res = await fetch('/api/scan', {
@@ -288,9 +414,12 @@
                     body: JSON.stringify({ mode: 'discover', esp, geminiKey })
                 });
                 const data = await res.json();
+                if (data.model) {
+                    document.getElementById('activeModelBadge').textContent = data.model;
+                }
                 if (data.urls && data.urls.length) {
                     document.getElementById('customUrls').value = data.urls.join('\n');
-                    addLog(`Gemini found ${data.urls.length} target URLs for ${esp}.`, 'success');
+                    addLog(`Found ${data.urls.length} sites using ${esp} (via ${data.model || 'Gemini'}).`, 'success');
                 } else {
                     addLog(`Error: ${data.error || 'No URLs returned'}`, 'error');
                 }
@@ -298,7 +427,7 @@
                 addLog(`Request failed: ${err.message}`, 'error');
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Find Sites with Gemini AI';
+                btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Find with AI';
             }
         }
 
@@ -311,7 +440,7 @@
             const esp = document.getElementById('espSelect').value;
 
             if (!emails.length) return alert("Please enter at least one email address.");
-            if (!urls.length) return alert("Please enter URLs or click 'Find Sites with Gemini AI' first.");
+            if (!urls.length) return alert("Please enter URLs or click 'Auto-Find with AI' first.");
 
             stopRequested = false;
             document.getElementById('btnStart').disabled = true;
@@ -321,12 +450,12 @@
             successfulSubscriptions = [];
             const totalOps = emails.length * urls.length;
 
-            addLog(`Starting AI Auto-Subscribe for ${emails.length} email(s) across ${urls.length} site(s)...`, 'info');
+            addLog(`Starting campaign: ${emails.length} email(s) x ${urls.length} site(s) [${esp}]`, 'info');
 
             for (const email of emails) {
                 for (const url of urls) {
                     if (stopRequested) break;
-                    addLog(`Analyzing & submitting ${email} -> ${url}...`, 'info');
+                    addLog(`Processing ${email} -> ${url}...`, 'info');
 
                     try {
                         const res = await fetch('/api/subscribe', {
@@ -336,6 +465,10 @@
                         });
                         const data = await res.json();
                         total++;
+
+                        if (data.model) {
+                            document.getElementById('activeModelBadge').textContent = data.model;
+                        }
 
                         if (data.status === 'success') {
                             success++;
@@ -348,19 +481,19 @@
                     } catch (err) {
                         total++;
                         failed++;
-                        addLog(`✗ Network error on ${url}: ${err.message}`, 'error');
+                        addLog(`✗ Error on ${url}: ${err.message}`, 'error');
                     }
 
                     updateStats(total, success, failed, Math.round((total / totalOps) * 100));
                 }
             }
 
-            addLog(`Completed! Subscribed: ${success} | Skipped/Failed: ${failed}`, 'info');
+            addLog(`Finished! Subscribed: ${success} | Skipped: ${failed}`, 'info');
             document.getElementById('btnStart').disabled = false;
             document.getElementById('btnStop').disabled = true;
         }
 
-        function stopSubscription() { stopRequested = true; addLog('Stopping...', 'warn'); }
+        function stopSubscription() { stopRequested = true; addLog('Stopping campaign...', 'warn'); }
 
         function updateStats(t, s, f, pct) {
             document.getElementById('statTotal').textContent = t;
@@ -388,8 +521,8 @@
             const btn = document.getElementById('btnScan');
             const tbody = document.getElementById('scanResultsTable');
             btn.disabled = true;
-            btn.textContent = "Scanning with Gemini AI...";
-            tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-cyan-400">Analyzing websites with Gemini AI...</td></tr>';
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Scanning...';
+            tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-cyan-400">Scanning HTML & ESP signatures with Gemini AI...</td></tr>';
             readyScannedUrls = [];
 
             try {
@@ -399,23 +532,24 @@
                     body: JSON.stringify({ mode: 'scan', urls, geminiKey })
                 });
                 const data = await res.json();
+                if (data.model) document.getElementById('activeModelBadge').textContent = data.model;
                 tbody.innerHTML = '';
 
                 (data.results || []).forEach(r => {
                     if (r.ready) readyScannedUrls.push(r.url);
                     tbody.innerHTML += `
-                        <tr>
-                            <td class="py-2.5 px-3 font-mono text-slate-300">${r.url}</td>
-                            <td class="py-2.5 px-3 text-cyan-400 font-medium">${r.esp}</td>
-                            <td class="py-2.5 px-3 text-slate-400 font-mono">${r.endpoint}</td>
-                            <td class="py-2.5 px-3 ${r.ready ? 'text-emerald-400' : 'text-amber-400'}">${r.ready ? '● Ready' : '○ Dynamic/Protected'}</td>
+                        <tr class="hover:bg-white/[0.02]">
+                            <td class="py-3 px-3 mono text-slate-200">${r.url}</td>
+                            <td class="py-3 px-3"><span class="px-2.5 py-1 rounded-lg bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 font-semibold">${r.esp}</span></td>
+                            <td class="py-3 px-3 text-slate-400 mono">${r.endpoint}</td>
+                            <td class="py-3 px-3 font-medium ${r.ready ? 'text-emerald-400' : 'text-amber-400'}">${r.ready ? '● Ready' : '○ Protected'}</td>
                         </tr>`;
                 });
             } catch (err) {
-                tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-rose-400">Error: ${err.message}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-rose-400">Error: ${err.message}</td></tr>`;
             } finally {
                 btn.disabled = false;
-                btn.textContent = "Scan Websites with Gemini AI";
+                btn.innerHTML = '<i class="fa-solid fa-magnifying-glass-chart mr-1.5"></i> Analyze Websites with AI';
             }
         }
 
