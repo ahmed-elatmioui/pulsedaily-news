@@ -33,11 +33,9 @@ async function callGeminiWithFallback(geminiKey, prompt, isJson = true) {
       }
 
       lastError = data.error?.message || `HTTP ${res.status} on ${model}`;
-      // If API key itself is invalid, stop immediately
       if (res.status === 400 && lastError.toLowerCase().includes('api key')) {
         throw new Error(lastError);
       }
-      // Otherwise (404 deprecated model, 429 quota exceeded, 503 overloaded), try next model!
     } catch (err) {
       lastError = err.message;
       if (lastError.toLowerCase().includes('api key')) throw err;
@@ -59,16 +57,22 @@ export default async function handler(req, res) {
   }
 
   try {
-    // MODE 1: Discover websites using a specific ESP
     if (mode === 'discover') {
-      const prompt = `List 8 real, active websites, media outlets, or tech newsletters that use "${esp}" for their email newsletters. Return ONLY a valid JSON array of HTTPS URLs (e.g. ["https://example.com", "https://example2.com"]). No markdown, no extra text.`;
+      const espFilter = esp === 'any'
+        ? 'popular independent tech, finance, marketing, and lifestyle newsletters (using Mailchimp, Beehiiv, Substack, ConvertKit, Brevo, SendGrid, or Klaviyo)'
+        : `websites, independent blogs, or newsletters that use "${esp}" for their email signup forms`;
+
+      const prompt = `Give me 10 real, active direct newsletter signup page URLs (like https://domain.com/newsletter or https://domain.com/subscribe) from ${espFilter}.
+IMPORTANT:
+- Avoid major paywalled/Cloudflare-heavy news sites (do NOT return axios.com, vox.com, theverge.com, nytimes.com, wsj.com).
+- Prefer direct newsletter landing pages, indie tech digests, SaaS blogs, and embedded signup pages that have an HTML email input form directly on the page.
+Return ONLY a valid JSON array of HTTPS URLs. No markdown, no explanation.`;
 
       const { text, usedModel } = await callGeminiWithFallback(geminiKey, prompt, true);
       const discoveredUrls = JSON.parse(text);
       return res.status(200).json({ urls: discoveredUrls, model: usedModel });
     }
 
-    // MODE 2: Scan given URLs
     if (mode === 'scan') {
       const results = [];
       let activeModel = '';
@@ -77,17 +81,21 @@ export default async function handler(req, res) {
         const url = rawUrl.startsWith('http') ? rawUrl : `https://${rawUrl}`;
         try {
           const siteRes = await fetch(url, {
-            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0.0.0' },
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
+              'Accept': 'text/html,application/xhtml+xml'
+            },
             signal: AbortSignal.timeout(8000)
           });
           const html = await siteRes.text();
-          const snippet = html.slice(0, 18000);
+          const formsMatch = html.match(/<form[\s\S]*?<\/form>/gi) || [];
+          const relevantHtml = (formsMatch.join('\n') + '\n' + html.slice(-15000)).slice(0, 22000);
 
-          const prompt = `Analyze this HTML snippet from ${url}. Identify which Email Service Provider (ESP) or newsletter system it uses (e.g., Mailchimp, SparkPost, SendGrid, Brevo, Klaviyo, ConvertKit, Substack, Beehiiv, HubSpot, ActiveCampaign, MailerLite, Amazon SES, or Local/Custom SMTP), and find the newsletter subscription form action URL if present.
+          const prompt = `Analyze this HTML from ${url}. Identify which Email Service Provider (ESP) or newsletter system it uses (e.g., Mailchimp, SparkPost, SendGrid, Brevo, Klaviyo, ConvertKit, Substack, Beehiiv, HubSpot, ActiveCampaign, MailerLite, Amazon SES, or Local/Custom SMTP), and find the newsletter subscription form action URL if present.
 Return ONLY valid JSON: {"esp": "Name", "endpoint": "/form-action-or-none", "ready": true}
 
 HTML:
-${snippet}`;
+${relevantHtml}`;
 
           const { text, usedModel } = await callGeminiWithFallback(geminiKey, prompt, true);
           activeModel = usedModel;
