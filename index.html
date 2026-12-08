@@ -321,7 +321,7 @@
                     </div>
 
                     <div id="logConsole" class="flex-1 bg-[#03050c] rounded-2xl p-4 mono text-xs overflow-y-auto space-y-2.5 border border-white/[0.06] max-h-[370px]">
-                        <div class="text-slate-400"><span class="text-cyan-400 font-semibold">[System]</span> Ready. Click "Download Chrome Agent" above to enable full real-browser cookie acceptance & random field auto-fill.</div>
+                        <div class="text-slate-400"><span class="text-cyan-400 font-semibold">[System]</span> Ready. Download & load the Chrome Agent extension, then refresh this page.</div>
                     </div>
                 </div>
             </div>
@@ -411,7 +411,7 @@
                 <li>Open a new tab in Chrome and go to <code class="bg-slate-900 px-2 py-0.5 rounded text-cyan-300">chrome://extensions</code>.</li>
                 <li>Turn ON <strong>Developer mode</strong> in the top-right corner.</li>
                 <li>Click <strong>Load unpacked</strong> in the top-left and select the <code class="text-emerald-300">PulseDaily-Chrome-Agent</code> folder.</li>
-                <li>Return to this page and refresh — the badge at the top will turn green: <strong class="text-emerald-400">Chrome Agent Connected ✓</strong>.</li>
+                <li>Return to this page and refresh (F5) — the badge at the top will turn green: <strong class="text-emerald-400">Chrome Agent Connected ✓</strong>.</li>
             </ol>
             <div class="flex justify-end gap-2 mt-6">
                 <button onclick="downloadExtensionZip()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-bold cursor-pointer">
@@ -474,25 +474,31 @@
 
             const manifestContent = {
                 manifest_version: 3,
-                name: "PulseDaily AI Browser Agent",
-                version: "1.0.0",
+                name: "PulseDaily-Chrome-Agent",
+                version: "1.0.1",
                 description: "Autonomous cookie consent, smart form auto-fill, and verified newsletter opt-in agent.",
                 permissions: ["tabs", "scripting", "activeTab"],
                 host_permissions: ["<all_urls>"],
                 background: { service_worker: "background.js" },
                 content_scripts: [{
-                    matches: ["https://*.vercel.app/*", "http://localhost/*"],
+                    matches: ["<all_urls>"],
                     js: ["bridge.js"],
-                    run_at: "document_idle"
+                    run_at: "document_start"
                 }]
             };
 
             const bridgeContent = `
-window.postMessage({ source: 'PULSEDAILY_EXT', type: 'AGENT_READY', version: '1.0.0' }, '*');
+function announceReady() {
+  window.postMessage({ source: 'PULSEDAILY_EXT', type: 'AGENT_READY', version: '1.0.1' }, '*');
+}
+announceReady();
+window.addEventListener('DOMContentLoaded', announceReady);
+window.addEventListener('load', announceReady);
+
 window.addEventListener('message', (event) => {
   if (event.source !== window || !event.data || event.data.source !== 'PULSEDAILY_WEB') return;
   if (event.data.type === 'PING_AGENT') {
-    window.postMessage({ source: 'PULSEDAILY_EXT', type: 'AGENT_READY', version: '1.0.0' }, '*');
+    announceReady();
   }
   if (event.data.type === 'RUN_BROWSER_OPTIN') {
     const { taskId, email, url } = event.data;
@@ -707,16 +713,22 @@ async function processSiteOptIn(rawUrl, email) {
             toggleGuideModal();
         }
 
+        function markAgentConnected() {
+            if (extensionAgentConnected) return;
+            extensionAgentConnected = true;
+            document.getElementById('extDot').className = "w-2 h-2 rounded-full bg-emerald-400";
+            document.getElementById('extText').className = "text-emerald-300 font-semibold";
+            document.getElementById('extText').textContent = "Chrome Agent Connected ✓";
+            const banner = document.getElementById('installAgentBanner');
+            if (banner) banner.classList.add('hidden');
+            addLog('Chrome Browser Agent connected and ready!', 'success');
+        }
+
         // Listen for Chrome Extension Bridge messages
         window.addEventListener('message', (event) => {
             if (event.source !== window || !event.data || event.data.source !== 'PULSEDAILY_EXT') return;
             if (event.data.type === 'AGENT_READY') {
-                extensionAgentConnected = true;
-                document.getElementById('extDot').className = "w-2 h-2 rounded-full bg-emerald-400";
-                document.getElementById('extText').className = "text-emerald-300 font-semibold";
-                document.getElementById('extText').textContent = "Chrome Agent Connected ✓";
-                const banner = document.getElementById('installAgentBanner');
-                if (banner) banner.classList.add('hidden');
+                markAgentConnected();
             }
             if (event.data.type === 'OPTIN_RESULT') {
                 const resolver = pendingExtTasks.get(event.data.taskId);
@@ -884,9 +896,14 @@ async function processSiteOptIn(rawUrl, email) {
             if (key) updateKeyStatus(true);
             refreshVaultUI();
 
-            setTimeout(() => {
+            // Ping extension repeatedly until connected
+            const pingInterval = setInterval(() => {
+                if (extensionAgentConnected) {
+                    clearInterval(pingInterval);
+                    return;
+                }
                 window.postMessage({ source: 'PULSEDAILY_WEB', type: 'PING_AGENT' }, '*');
-            }, 600);
+            }, 1200);
         };
 
         function applyBrand(name, tagline) {
