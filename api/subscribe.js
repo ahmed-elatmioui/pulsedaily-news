@@ -43,6 +43,51 @@ async function callGeminiWithFallback(geminiKey, prompt) {
   throw new Error(lastError);
 }
 
+async function fetchHtmlSmart(url) {
+  const headers = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    'Accept-Language': 'en-US,en;q=0.9'
+  };
+
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
+  if (!res.ok) return { ok: false, status: res.status, html: '', finalUrl: url };
+
+  let html = await res.text();
+  let finalUrl = res.url || url;
+
+  // If homepage has no email input, automatically check /newsletter or /subscribe
+  const hasEmailInput = /type=["']email["']|name=["'][^"']*mail/i.test(html);
+  if (!hasEmailInput) {
+    const base = new URL(finalUrl).origin;
+    for (const path of ['/newsletter', '/newsletters', '/subscribe']) {
+      if (finalUrl.endsWith(path)) continue;
+      try {
+        const subPage = await fetch(base + path, { headers, signal: AbortSignal.timeout(5000) });
+        if (subPage.ok) {
+          const subHtml = await subPage.text();
+          if (/type=["']email["']|name=["'][^"']*mail/i.test(subHtml)) {
+            html = subHtml;
+            finalUrl = subPage.url || (base + path);
+            break;
+          }
+        }
+      } catch (_) {}
+    }
+  }
+
+  return { ok: true, status: 200, html, finalUrl };
+}
+
+function extractFormContext(html) {
+  // Extract all <form> blocks + script mentions of ESPs + footer HTML
+  const forms = html.match(/<form[\s\S]*?<\/form>/gi) || [];
+  const scripts = (html.match(/<script[^>]*src=["'][^"']+["'][^>]*>/gi) || []).join('\n');
+  const footer = html.slice(-14000);
+  const combined = `SCRIPTS:\n${scripts}\n\nFORMS:\n${forms.join('\n---\n')}\n\nFOOTER:\n${footer}`;
+  return combined.slice(0, 26000);
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -57,45 +102,42 @@ export default async function handler(req, res) {
   const targetUrl = url.startsWith('http') ? url : `https://${url}`;
 
   try {
-    const pageRes = await fetch(targetUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml'
-      },
-      signal: AbortSignal.timeout(9000)
-    });
+    const page = await fetchHtmlSmart(targetUrl);
 
-    if (!pageRes.ok) {
+    if (!page.ok) {
       return res.status(200).json({
         status: 'failed',
         email,
         url: targetUrl,
-        reason: `Site returned HTTP ${pageRes.status}`
+        reason: `Site blocked request (HTTP ${page.status})`
       });
     }
 
-    const html = await pageRes.text();
-    const htmlChunk = html.slice(0, 22000);
+    const extractedContext = extractFormContext(page.html);
 
-    const prompt = `You are an automated form parser. Inspect the HTML of ${targetUrl}.
-1. Check if the site uses or is compatible with "${esp}" (if clearly using a completely different ESP, set "espMatch": false, otherwise true).
+    const prompt = `You are an automated newsletter form parser. Inspect the extracted scripts, forms, and footer HTML from ${page.finalUrl}.
+1. Identify the Email Service Provider (ESP) or newsletter platform if visible (e.g., Mailchimp, SendGrid, SparkPost, Brevo, Klaviyo, ConvertKit, Substack, Beehiiv, HubSpot, ActiveCampaign, MailerLite, or Custom).
 2. Find the newsletter subscription <form> or signup endpoint.
-3. Extract the exact submission URL ("actionUrl", resolved relative to ${targetUrl}), HTTP method ("POST" or "GET"), the email input field name ("emailField", e.g., "EMAIL" or "email"), and any required hidden fields ("hiddenFields" object).
-If no static form endpoint exists, set "found": false.
+3. Extract:
+   - "found": true if a form or endpoint with an email field is present.
+   - "detectedEsp": detected ESP name.
+   - "actionUrl": exact submission URL (resolved against ${page.finalUrl}). If form has no action attribute, use "${page.finalUrl}".
+   - "method": "POST" or "GET" (default "POST").
+   - "emailField": exact name attribute of the email input (e.g., "EMAIL", "email", "fields[email]").
+   - "hiddenFields": object of all hidden input names and their default values.
 
 Return ONLY valid JSON:
 {
   "found": true,
-  "espMatch": true,
-  "detectedEsp": "string",
+  "detectedEsp": "Mailchimp",
   "actionUrl": "https://...",
   "method": "POST",
   "emailField": "EMAIL",
   "hiddenFields": {}
 }
 
-HTML:
-${htmlChunk}`;
+EXTRACTED HTML:
+${extractedContext}`;
 
     const { text, usedModel } = await callGeminiWithFallback(geminiKey, prompt);
     const formInfo = JSON.parse(text || '{}');
@@ -104,20 +146,25 @@ ${htmlChunk}`;
       return res.status(200).json({
         status: 'failed',
         email,
-        url: targetUrl,
+        url: page.finalUrl,
         model: usedModel,
-        reason: 'No static newsletter form detected (JS-rendered or protected)'
+        reason: 'No HTML signup form found on page or /newsletter'
       });
     }
 
-    if (esp !== 'any' && formInfo.espMatch === false) {
-      return res.status(200).json({
-        status: 'failed',
-        email,
-        url: targetUrl,
-        model: usedModel,
-        reason: `ESP mismatch (Detected: ${formInfo.detectedEsp || 'Other'})`
-      });
+    // Check ESP match only if strictly mismatched and user didn't choose 'any'
+    if (esp && esp !== 'any' && formInfo.detectedEsp) {
+      const det = formInfo.detectedEsp.toLowerCase();
+      const reqEsp = esp.toLowerCase();
+      if (det !== 'custom' && det !== 'unknown' && !det.includes(reqEsp) && !reqEsp.includes(det)) {
+        return res.status(200).json({
+          status: 'failed',
+          email,
+          url: page.finalUrl,
+          model: usedModel,
+          reason: `Uses ${formInfo.detectedEsp} instead of ${esp}`
+        });
+      }
     }
 
     const formData = new URLSearchParams();
@@ -133,9 +180,9 @@ ${htmlChunk}`;
     const fetchOpts = {
       method,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0',
-        'Referer': targetUrl,
-        'Origin': new URL(targetUrl).origin
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
+        'Referer': page.finalUrl,
+        'Origin': new URL(page.finalUrl).origin
       },
       signal: AbortSignal.timeout(9000)
     };
@@ -155,7 +202,7 @@ ${htmlChunk}`;
       return res.status(200).json({
         status: 'success',
         email,
-        url: targetUrl,
+        url: page.finalUrl,
         esp: formInfo.detectedEsp || esp,
         model: usedModel
       });
@@ -163,9 +210,9 @@ ${htmlChunk}`;
       return res.status(200).json({
         status: 'failed',
         email,
-        url: targetUrl,
+        url: page.finalUrl,
         model: usedModel,
-        reason: `Form rejected with HTTP ${subRes.status}`
+        reason: `Rejected (HTTP ${subRes.status})`
       });
     }
   } catch (err) {
