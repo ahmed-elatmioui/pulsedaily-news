@@ -3,40 +3,36 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ESP Auto-Subscriber & Tech Scanner</title>
+    <title>PulseDaily — AI Newsletter & ESP Automation</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <style>
         body { background-color: #090d16; color: #e2e8f0; font-family: 'Inter', system-ui, sans-serif; }
-        .glass { background: rgba(17, 24, 39, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(55, 65, 81, 0.5); }
-        ::-webkit-scrollbar { width: 6px; }
-        ::-webkit-scrollbar-track { background: #0f172a; }
-        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        .glass { background: rgba(17, 24, 39, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(55, 65, 81, 0.5); }
     </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
-    <!-- Top Navbar -->
-    <nav class="border-b border-slate-800 bg-slate-900/70 sticky top-0 z-50 backdrop-blur-md">
+    <!-- Navbar -->
+    <nav class="border-b border-slate-800 bg-slate-900/80 sticky top-0 z-50 backdrop-blur-md">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
             <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-lg bg-gradient-to-tr from-indigo-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                <div class="w-9 h-9 rounded-lg bg-gradient-to-tr from-indigo-600 to-cyan-500 flex items-center justify-center shadow-lg">
                     <i class="fa-solid fa-paper-plane text-white text-sm"></i>
                 </div>
                 <div>
-                    <h1 class="font-bold text-lg tracking-tight text-white">ESP<span class="text-cyan-400">Pulse</span></h1>
-                    <p class="text-[11px] text-slate-400 -mt-1">Targeted Newsletter Automation</p>
+                    <h1 class="font-bold text-lg tracking-tight text-white">Pulse<span class="text-cyan-400">Daily</span></h1>
+                    <p class="text-[11px] text-slate-400 -mt-1">AI-Powered ESP Newsletter Engine</p>
                 </div>
             </div>
 
-            <!-- Backend Server Status & Config -->
             <div class="flex items-center gap-3">
-                <div id="serverStatus" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700 text-xs">
+                <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700 text-xs">
                     <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-                    <span id="statusText" class="text-slate-300">Demo / Local Mode</span>
+                    <span id="statusText" class="text-slate-300">Set Gemini Key</span>
                 </div>
-                <button onclick="toggleConfigModal()" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition" title="API Settings">
-                    <i class="fa-solid fa-server"></i>
+                <button onclick="toggleConfigModal()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-key"></i> Gemini API Key
                 </button>
             </div>
         </div>
@@ -45,122 +41,88 @@
     <!-- Main Container -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         
-        <!-- Mode Switcher Tabs -->
+        <!-- Tabs -->
         <div class="flex gap-2 mb-6 bg-slate-900/90 p-1.5 rounded-xl border border-slate-800 w-fit">
             <button id="tabSubscribe" onclick="switchTab('subscribe')" class="px-5 py-2.5 rounded-lg text-sm font-medium bg-indigo-600 text-white shadow transition flex items-center gap-2">
-                <i class="fa-solid fa-bolt"></i> Auto-Subscribe Engine
+                <i class="fa-solid fa-bolt"></i> Auto-Subscribe
             </button>
             <button id="tabScanner" onclick="switchTab('scanner')" class="px-5 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition flex items-center gap-2">
-                <i class="fa-solid fa-radar"></i> ESP Tech Scanner
+                <i class="fa-solid fa-radar"></i> AI ESP Scanner
             </button>
         </div>
 
         <!-- TAB 1: AUTO-SUBSCRIBE -->
         <div id="viewSubscribe" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            
-            <!-- Left Control Panel -->
             <div class="lg:col-span-5 space-y-5">
                 <div class="glass rounded-2xl p-6 shadow-xl">
                     <h2 class="text-base font-semibold text-white mb-4 flex items-center gap-2">
-                        <i class="fa-solid fa-sliders text-cyan-400"></i> Campaign Configuration
+                        <i class="fa-solid fa-sliders text-cyan-400"></i> Subscription Setup
                     </h2>
 
-                    <!-- Target Email(s) -->
+                    <!-- Email Input -->
                     <div class="mb-4">
                         <label class="block text-xs font-medium text-slate-300 mb-1.5">
-                            Target Email Address (or multiple, one per line)
+                            Your Email Address (or multiple, one per line)
                         </label>
-                        <textarea id="targetEmails" rows="3" placeholder="example@yourdomain.com&#10;lead2@yourdomain.com"
+                        <textarea id="targetEmails" rows="3" placeholder="example@yourdomain.com"
                             class="w-full rounded-xl bg-slate-950/90 border border-slate-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none transition"></textarea>
                     </div>
 
-                    <!-- ESP / Technology Selector -->
+                    <!-- ESP Selector -->
                     <div class="mb-4">
-                        <div class="flex justify-between items-center mb-1.5">
-                            <label class="block text-xs font-medium text-slate-300">
-                                Select Email Technology (ESP / SMTP)
-                            </label>
-                            <span id="siteCountBadge" class="text-[11px] bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-2 py-0.5 rounded-full">
-                                Ready
-                            </span>
-                        </div>
-                        <select id="espSelect" onchange="updateEspInfo()"
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">
+                            Choose Technology (ESP / SMTP)
+                        </label>
+                        <select id="espSelect"
                             class="w-full rounded-xl bg-slate-950/90 border border-slate-700 px-3.5 py-3 text-sm text-white focus:border-cyan-500 focus:outline-none transition">
-                            <optgroup label="Popular Marketing ESPs">
-                                <option value="mailchimp">Mailchimp (list-manage.com)</option>
-                                <option value="klaviyo">Klaviyo (a.klaviyo.com)</option>
-                                <option value="brevo">Brevo / Sendinblue (sibforms.com)</option>
-                                <option value="activecampaign">ActiveCampaign</option>
-                                <option value="hubspot">HubSpot Marketing</option>
-                                <option value="constantcontact">Constant Contact</option>
-                                <option value="getresponse">GetResponse</option>
-                                <option value="convertkit">ConvertKit / Kit</option>
-                                <option value="aweber">AWeber</option>
-                                <option value="campaignmonitor">Campaign Monitor</option>
-                                <option value="mailerlite">MailerLite</option>
-                                <option value="omnisend">Omnisend</option>
-                                <option value="drip">Drip</option>
+                            <option value="any">Any Technology (All Newsletters)</option>
+                            <optgroup label="Marketing ESPs">
+                                <option value="Mailchimp">Mailchimp</option>
+                                <option value="Klaviyo">Klaviyo</option>
+                                <option value="Brevo">Brevo (Sendinblue)</option>
+                                <option value="ActiveCampaign">ActiveCampaign</option>
+                                <option value="HubSpot">HubSpot</option>
+                                <option value="Constant Contact">Constant Contact</option>
+                                <option value="GetResponse">GetResponse</option>
+                                <option value="ConvertKit">ConvertKit / Kit</option>
+                                <option value="AWeber">AWeber</option>
+                                <option value="Campaign Monitor">Campaign Monitor</option>
+                                <option value="MailerLite">MailerLite</option>
+                                <option value="Omnisend">Omnisend</option>
                             </optgroup>
-                            <optgroup label="Transactional & High-Volume Infrastructure">
-                                <option value="sparkpost">SparkPost (Bird)</option>
-                                <option value="sendgrid">Twilio SendGrid</option>
-                                <option value="amazonses">Amazon SES</option>
-                                <option value="mailgun">Mailgun</option>
-                                <option value="postmark">Postmark</option>
-                                <option value="socketlabs">SocketLabs</option>
-                                <option value="elasticemail">Elastic Email</option>
-                                <option value="mailjet">Mailjet</option>
+                            <optgroup label="Transactional & Cloud SMTP">
+                                <option value="SparkPost">SparkPost</option>
+                                <option value="SendGrid">SendGrid</option>
+                                <option value="Amazon SES">Amazon SES</option>
+                                <option value="Mailgun">Mailgun</option>
+                                <option value="Postmark">Postmark</option>
+                                <option value="Mailjet">Mailjet</option>
                             </optgroup>
-                            <optgroup label="Enterprise & Local SMTP">
-                                <option value="salesforce">Salesforce Marketing Cloud (ExactTarget)</option>
-                                <option value="eloqua">Oracle Eloqua</option>
-                                <option value="marketo">Adobe Marketo</option>
-                                <option value="iterable">Iterable</option>
-                                <option value="braze">Braze</option>
-                                <option value="sailthru">Sailthru</option>
-                                <option value="local_smtp">Local / Self-Hosted SMTP (PowerMTA / Postfix / Mautic)</option>
+                            <optgroup label="Enterprise & Local">
+                                <option value="Salesforce Marketing Cloud">Salesforce Marketing Cloud</option>
+                                <option value="Adobe Marketo">Adobe Marketo</option>
+                                <option value="Local SMTP">Local / Custom SMTP (PowerMTA / Mautic)</option>
                             </optgroup>
                         </select>
-                        <p id="espDescription" class="text-[11px] text-slate-400 mt-1.5">
-                            Targets websites using Mailchimp embedded forms & double/single opt-in endpoints.
-                        </p>
                     </div>
 
-                    <!-- Custom Target URLs (Optional Override) -->
+                    <!-- Target URLs + Gemini Auto-Discover Button -->
                     <div class="mb-5">
                         <div class="flex justify-between items-center mb-1.5">
                             <label class="block text-xs font-medium text-slate-300">
-                                Custom Website URLs <span class="text-slate-500">(Optional - overrides DB)</span>
+                                Target Website URLs
                             </label>
-                            <button onclick="loadSampleSites()" class="text-[11px] text-indigo-400 hover:underline">Load Sample URLs</button>
+                            <button id="btnDiscover" onclick="discoverSitesWithGemini()" class="text-[11px] bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-400 border border-cyan-500/30 px-2.5 py-1 rounded-lg transition flex items-center gap-1">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i> Find Sites with Gemini AI
+                            </button>
                         </div>
-                        <textarea id="customUrls" rows="3" placeholder="Leave empty to use your VPS database for the selected ESP, or paste URLs here..."
+                        <textarea id="customUrls" rows="4" placeholder="Paste newsletter URLs here, or click 'Find Sites with Gemini AI' above..."
                             class="w-full rounded-xl bg-slate-950/90 border border-slate-700 px-3.5 py-2 text-xs text-slate-300 placeholder-slate-600 focus:border-cyan-500 focus:outline-none transition font-mono"></textarea>
                     </div>
 
-                    <!-- Advanced Options -->
-                    <div class="grid grid-cols-2 gap-3 mb-5">
-                        <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
-                            <label class="block text-[11px] text-slate-400 mb-1">Concurrency (Threads)</label>
-                            <select id="threadsCount" class="w-full bg-transparent text-sm text-white font-medium focus:outline-none">
-                                <option value="1" class="bg-slate-900">1 Thread (Safe)</option>
-                                <option value="3" selected class="bg-slate-900">3 Threads (Balanced)</option>
-                                <option value="5" class="bg-slate-900">5 Threads (Fast)</option>
-                                <option value="10" class="bg-slate-900">10 Threads (Turbo)</option>
-                            </select>
-                        </div>
-                        <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
-                            <label class="block text-[11px] text-slate-400 mb-1">Proxy Routing</label>
-                            <select id="useProxy" class="w-full bg-transparent text-sm text-white font-medium focus:outline-none">
-                                <option value="auto" class="bg-slate-900">VPS Proxy Pool</option>
-                                <option value="direct" class="bg-slate-900">Direct IP</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <!-- Action Buttons -->
+                    <!-- Buttons -->
                     <div class="flex gap-3">
-                        <button id="btnStart" onclick="startSubscription()" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25 transition flex items-center justify-center gap-2">
+                        <button id="btnStart" onclick="startSubscription()" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white font-semibold text-sm shadow-lg transition flex items-center justify-center gap-2">
                             <i class="fa-solid fa-play"></i> Start Auto-Subscribe
                         </button>
                         <button id="btnStop" onclick="stopSubscription()" disabled class="py-3 px-4 rounded-xl bg-rose-600/20 border border-rose-500/30 text-rose-400 font-semibold text-sm disabled:opacity-40 hover:bg-rose-600/30 transition">
@@ -170,400 +132,298 @@
                 </div>
             </div>
 
-            <!-- Right Live Monitor Panel -->
+            <!-- Live Logs -->
             <div class="lg:col-span-7 flex flex-col gap-5">
-                
-                <!-- Stats Row -->
                 <div class="grid grid-cols-3 gap-4">
                     <div class="glass rounded-2xl p-4">
                         <p class="text-xs text-slate-400">Processed</p>
                         <p id="statTotal" class="text-2xl font-bold text-white mt-1">0</p>
                     </div>
                     <div class="glass rounded-2xl p-4 border-emerald-500/20">
-                        <p class="text-xs text-emerald-400">Subscribed (Success)</p>
+                        <p class="text-xs text-emerald-400">Subscribed</p>
                         <p id="statSuccess" class="text-2xl font-bold text-emerald-400 mt-1">0</p>
                     </div>
                     <div class="glass rounded-2xl p-4 border-rose-500/20">
-                        <p class="text-xs text-rose-400">Failed / Captcha</p>
+                        <p class="text-xs text-rose-400">Skipped / Failed</p>
                         <p id="statFailed" class="text-2xl font-bold text-rose-400 mt-1">0</p>
                     </div>
                 </div>
 
-                <!-- Progress & Live Terminal -->
                 <div class="glass rounded-2xl p-6 flex-1 flex flex-col min-h-[420px]">
                     <div class="flex items-center justify-between mb-3">
-                        <div class="flex items-center gap-2">
-                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                            <h3 class="text-sm font-semibold text-white">Live Execution Logs</h3>
-                        </div>
+                        <h3 class="text-sm font-semibold text-white">Live Execution Logs</h3>
                         <div class="flex gap-2">
-                            <button onclick="exportSuccessLogs()" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
-                                <i class="fa-solid fa-download mr-1"></i> Export CSV
-                            </button>
-                            <button onclick="clearLogs()" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
-                                Clear
-                            </button>
+                            <button onclick="exportSuccessLogs()" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Export CSV</button>
+                            <button onclick="clearLogs()" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Clear</button>
                         </div>
                     </div>
-
-                    <!-- Progress Bar -->
-                    <div class="w-full bg-slate-900 rounded-full h-2 mb-4 overflow-hidden border border-slate-800">
+                    <div class="w-full bg-slate-900 rounded-full h-2 mb-4 overflow-hidden">
                         <div id="progressBar" class="bg-gradient-to-r from-indigo-500 to-cyan-400 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
                     </div>
-
-                    <!-- Console Output -->
-                    <div id="logConsole" class="flex-1 bg-slate-950 rounded-xl p-4 font-mono text-xs overflow-y-auto space-y-2 border border-slate-800/80 max-h-[340px]">
-                        <div class="text-slate-500">[System] Ready. Configure your VPS API URL in the top-right server icon or test in Demo Mode.</div>
+                    <div id="logConsole" class="flex-1 bg-slate-950 rounded-xl p-4 font-mono text-xs overflow-y-auto space-y-2 border border-slate-800 max-h-[340px]">
+                        <div class="text-slate-500">[PulseDaily] Ready. Click "Gemini API Key" in the top-right to connect Gemini AI.</div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- TAB 2: ESP TECH SCANNER -->
+        <!-- TAB 2: AI SCANNER -->
         <div id="viewScanner" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div class="lg:col-span-5 glass rounded-2xl p-6">
-                <h2 class="text-base font-semibold text-white mb-2 flex items-center gap-2">
-                    <i class="fa-solid fa-magnifying-glass-chart text-cyan-400"></i> Bulk Website ESP Detector
-                </h2>
-                <p class="text-xs text-slate-400 mb-4">
-                    Paste website URLs below. The engine inspects HTML forms, scripts, and DNS/SPF records to identify whether they use Mailchimp, SparkPost, SendGrid, Klaviyo, Brevo, etc.
-                </p>
-                <textarea id="scanDomainsInput" rows="10" placeholder="https://example1.com&#10;https://example2.com&#10;https://example3.com"
+                <h2 class="text-base font-semibold text-white mb-2">Gemini AI ESP Scanner</h2>
+                <p class="text-xs text-slate-400 mb-4">Paste website links below. Gemini AI inspects their source HTML to identify the exact ESP and subscription form.</p>
+                <textarea id="scanDomainsInput" rows="9" placeholder="https://example1.com&#10;https://example2.com"
                     class="w-full rounded-xl bg-slate-950/90 border border-slate-700 p-3.5 text-xs text-white font-mono focus:border-cyan-500 focus:outline-none mb-4"></textarea>
-                <button onclick="runTechScanner()" class="w-full py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-sm transition flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-radar"></i> Detect Technologies
+                <button id="btnScan" onclick="runTechScanner()" class="w-full py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-sm transition">
+                    Scan Websites with Gemini AI
                 </button>
             </div>
-
-            <div class="lg:col-span-7 glass rounded-2xl p-6 flex flex-col">
+            <div class="lg:col-span-7 glass rounded-2xl p-6 overflow-x-auto">
                 <div class="flex justify-between items-center mb-4">
-                    <h3 class="text-sm font-semibold text-white">Detected ESP Results</h3>
-                    <button onclick="saveScannedToDb()" class="text-xs px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition">
-                        <i class="fa-solid fa-database mr-1"></i> Save to Auto-Subscribe DB
+                    <h3 class="text-sm font-semibold text-white">AI Detection Results</h3>
+                    <button onclick="moveReadyToSubscribe()" class="text-xs px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white">
+                        Send Ready Sites to Auto-Subscribe
                     </button>
                 </div>
-                <div class="overflow-x-auto flex-1">
-                    <table class="w-full text-left border-collapse">
-                        <thead>
-                            <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400">
-                                <th class="py-2.5 px-3">Website</th>
-                                <th class="py-2.5 px-3">Detected ESP</th>
-                                <th class="py-2.5 px-3">Form Endpoint</th>
-                                <th class="py-2.5 px-3">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody id="scanResultsTable" class="text-xs divide-y divide-slate-800/60">
-                            <tr>
-                                <td colspan="4" class="py-8 text-center text-slate-500">No scans run yet.</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400">
+                            <th class="py-2 px-3">Website</th>
+                            <th class="py-2 px-3">Detected ESP</th>
+                            <th class="py-2 px-3">Form Action</th>
+                            <th class="py-2 px-3">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="scanResultsTable" class="text-xs divide-y divide-slate-800/60">
+                        <tr><td colspan="4" class="py-8 text-center text-slate-500">No scans yet.</td></tr>
+                    </tbody>
+                </table>
             </div>
         </div>
-
     </main>
 
-    <!-- API Configuration Modal -->
+    <!-- Gemini API Key Modal -->
     <div id="configModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div class="glass rounded-2xl max-w-md w-full p-6 border border-slate-700 shadow-2xl">
-            <div class="flex justify-between items-center mb-4">
-                <h3 class="text-base font-bold text-white">Backend Worker Connection</h3>
+            <div class="flex justify-between items-center mb-3">
+                <h3 class="text-base font-bold text-white">Configure Gemini API</h3>
                 <button onclick="toggleConfigModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <p class="text-xs text-slate-400 mb-4">
-                Connect this Vercel frontend to your Python FastAPI worker running on your Linux VPS or local machine.
+                Enter your Google Gemini API Key (from aistudio.google.com). Stored locally in your browser.
             </p>
             <div class="space-y-4">
                 <div>
-                    <label class="block text-xs text-slate-300 mb-1">Worker API Endpoint URL</label>
-                    <input id="apiUrlInput" type="text" placeholder="http://YOUR_VPS_IP:8000"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:border-cyan-500 focus:outline-none">
-                </div>
-                <div>
-                    <label class="block text-xs text-slate-300 mb-1">API Secret Key</label>
-                    <input id="apiKeyInput" type="password" placeholder="••••••••••••"
-                        class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:border-cyan-500 focus:outline-none">
+                    <label class="block text-xs text-slate-300 mb-1">Gemini API Key</label>
+                    <input id="geminiKeyInput" type="password" placeholder="AIzaSy..." class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white">
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
                     <button onclick="toggleConfigModal()" class="px-4 py-2 rounded-lg bg-slate-800 text-xs text-slate-300">Cancel</button>
-                    <button onclick="saveApiConfig()" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-xs text-white font-semibold">Save & Test Connection</button>
+                    <button onclick="saveGeminiKey()" class="px-4 py-2 rounded-lg bg-indigo-600 text-xs text-white font-semibold">Save Key</button>
                 </div>
             </div>
         </div>
     </div>
 
     <script>
-        let isRunning = false;
         let stopRequested = false;
         let successfulSubscriptions = [];
+        let readyScannedUrls = [];
 
-        const espDescriptions = {
-            mailchimp: "Targets websites using Mailchimp embedded forms (list-manage.com/subscribe/post).",
-            sparkpost: "Targets sites using SparkPost / Bird sending infrastructure & webhook forms.",
-            sendgrid: "Targets websites using Twilio SendGrid marketing signup widgets.",
-            brevo: "Targets websites utilizing Brevo (formerly Sendinblue) sibforms endpoints.",
-            klaviyo: "Targets e-commerce & media sites powered by Klaviyo newsletter forms.",
-            amazonses: "Targets sites running custom newsletter collectors backed by Amazon SES.",
-            local_smtp: "Targets self-hosted newsletter forms (Mautic, MailWizz, Postfix, PowerMTA)."
-        };
-
-        // Load saved API config
         window.onload = () => {
-            const savedUrl = localStorage.getItem('esp_api_url') || '';
-            const savedKey = localStorage.getItem('esp_api_key') || '';
-            document.getElementById('apiUrlInput').value = savedUrl;
-            document.getElementById('apiKeyInput').value = savedKey;
-            if (savedUrl) checkServerHealth(savedUrl, savedKey);
+            const key = localStorage.getItem('gemini_api_key') || '';
+            document.getElementById('geminiKeyInput').value = key;
+            if (key) updateKeyStatus(true);
         };
+
+        function updateKeyStatus(active) {
+            document.getElementById('statusDot').className = active ? "w-2 h-2 rounded-full bg-emerald-400" : "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
+            document.getElementById('statusText').textContent = active ? "Gemini AI Ready" : "Set Gemini Key";
+        }
 
         function switchTab(tab) {
             const isSub = tab === 'subscribe';
             document.getElementById('viewSubscribe').classList.toggle('hidden', !isSub);
             document.getElementById('viewScanner').classList.toggle('hidden', isSub);
-            
-            document.getElementById('tabSubscribe').className = isSub 
-                ? "px-5 py-2.5 rounded-lg text-sm font-medium bg-indigo-600 text-white shadow transition flex items-center gap-2"
-                : "px-5 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition flex items-center gap-2";
-            
-            document.getElementById('tabScanner').className = !isSub 
-                ? "px-5 py-2.5 rounded-lg text-sm font-medium bg-indigo-600 text-white shadow transition flex items-center gap-2"
-                : "px-5 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition flex items-center gap-2";
+            document.getElementById('tabSubscribe').className = isSub ? "px-5 py-2.5 rounded-lg text-sm font-medium bg-indigo-600 text-white shadow transition flex items-center gap-2" : "px-5 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition flex items-center gap-2";
+            document.getElementById('tabScanner').className = !isSub ? "px-5 py-2.5 rounded-lg text-sm font-medium bg-indigo-600 text-white shadow transition flex items-center gap-2" : "px-5 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition flex items-center gap-2";
         }
 
-        function updateEspInfo() {
-            const val = document.getElementById('espSelect').value;
-            const desc = espDescriptions[val] || `Targets websites verified to run on ${val.toUpperCase()} email infrastructure.`;
-            document.getElementById('espDescription').textContent = desc;
-        }
+        function toggleConfigModal() { document.getElementById('configModal').classList.toggle('hidden'); }
 
-        function toggleConfigModal() {
-            document.getElementById('configModal').classList.toggle('hidden');
-        }
-
-        async function saveApiConfig() {
-            const url = document.getElementById('apiUrlInput').value.trim().replace(/\/$/, '');
-            const key = document.getElementById('apiKeyInput').value.trim();
-            localStorage.setItem('esp_api_url', url);
-            localStorage.setItem('esp_api_key', key);
+        function saveGeminiKey() {
+            const key = document.getElementById('geminiKeyInput').value.trim();
+            localStorage.setItem('gemini_api_key', key);
+            updateKeyStatus(Boolean(key));
             toggleConfigModal();
-            if (url) {
-                await checkServerHealth(url, key);
-            } else {
-                setStatus('amber', 'Demo / Local Mode');
-            }
-        }
-
-        async function checkServerHealth(url, key) {
-            try {
-                const res = await fetch(`${url}/health`, { headers: { 'X-API-Key': key } });
-                if (res.ok) {
-                    setStatus('emerald', 'VPS Worker Connected');
-                    addLog('Connected to Python Backend Worker successfully.', 'success');
-                } else {
-                    setStatus('rose', 'Auth / Server Error');
-                }
-            } catch (e) {
-                setStatus('rose', 'Worker Offline');
-                addLog('Could not reach Backend Worker. Check CORS/SSL or run in Demo Mode.', 'error');
-            }
-        }
-
-        function setStatus(color, text) {
-            const dot = document.getElementById('statusDot');
-            dot.className = `w-2 h-2 rounded-full bg-${color}-400`;
-            document.getElementById('statusText').textContent = text;
+            if (key) addLog('Gemini API Key saved successfully.', 'success');
         }
 
         function addLog(msg, type = 'info') {
             const consoleEl = document.getElementById('logConsole');
-            const time = new Date().toLocaleTimeString();
-            const colors = {
-                info: 'text-slate-300',
-                success: 'text-emerald-400',
-                error: 'text-rose-400',
-                warn: 'text-amber-400'
-            };
+            const colors = { info: 'text-slate-300', success: 'text-emerald-400', error: 'text-rose-400', warn: 'text-amber-400' };
             const div = document.createElement('div');
             div.className = colors[type] || 'text-slate-300';
-            div.innerHTML = `<span class="text-slate-600">[${time}]</span> ${msg}`;
+            div.innerHTML = `<span class="text-slate-600">[${new Date().toLocaleTimeString()}]</span> ${msg}`;
             consoleEl.appendChild(div);
             consoleEl.scrollTop = consoleEl.scrollHeight;
         }
 
-        function clearLogs() {
-            document.getElementById('logConsole').innerHTML = '';
-        }
+        function clearLogs() { document.getElementById('logConsole').innerHTML = ''; }
 
-        function loadSampleSites() {
-            document.getElementById('customUrls').value = "https://techcrunch.com/newsletters\nhttps://www.theverge.com/newsletters\nhttps://morningbrew.com\nhttps://tldr.tech";
+        async function discoverSitesWithGemini() {
+            const geminiKey = localStorage.getItem('gemini_api_key');
+            if (!geminiKey) return toggleConfigModal();
+
+            const esp = document.getElementById('espSelect').value;
+            const btn = document.getElementById('btnDiscover');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Searching...';
+            addLog(`Asking Gemini AI to find websites using ${esp}...`, 'info');
+
+            try {
+                const res = await fetch('/api/scan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mode: 'discover', esp, geminiKey })
+                });
+                const data = await res.json();
+                if (data.urls && data.urls.length) {
+                    document.getElementById('customUrls').value = data.urls.join('\n');
+                    addLog(`Gemini found ${data.urls.length} target URLs for ${esp}.`, 'success');
+                } else {
+                    addLog(`Error: ${data.error || 'No URLs returned'}`, 'error');
+                }
+            } catch (err) {
+                addLog(`Request failed: ${err.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Find Sites with Gemini AI';
+            }
         }
 
         async function startSubscription() {
-            const emailsRaw = document.getElementById('targetEmails').value.trim();
-            if (!emailsRaw) {
-                alert("Please enter at least one email address.");
-                return;
-            }
-            const emails = emailsRaw.split('\n').map(e => e.trim()).filter(Boolean);
-            const esp = document.getElementById('espSelect').value;
-            const customUrls = document.getElementById('customUrls').value.trim().split('\n').map(u => u.trim()).filter(Boolean);
-            const apiUrl = localStorage.getItem('esp_api_url');
-            const apiKey = localStorage.getItem('esp_api_key');
+            const geminiKey = localStorage.getItem('gemini_api_key');
+            if (!geminiKey) return toggleConfigModal();
 
-            isRunning = true;
+            const emails = document.getElementById('targetEmails').value.trim().split('\n').map(e => e.trim()).filter(Boolean);
+            const urls = document.getElementById('customUrls').value.trim().split('\n').map(u => u.trim()).filter(Boolean);
+            const esp = document.getElementById('espSelect').value;
+
+            if (!emails.length) return alert("Please enter at least one email address.");
+            if (!urls.length) return alert("Please enter URLs or click 'Find Sites with Gemini AI' first.");
+
             stopRequested = false;
             document.getElementById('btnStart').disabled = true;
             document.getElementById('btnStop').disabled = false;
 
             let total = 0, success = 0, failed = 0;
             successfulSubscriptions = [];
+            const totalOps = emails.length * urls.length;
 
-            addLog(`Starting Auto-Subscribe job for ${emails.length} email(s) | Filter: [${esp.toUpperCase()}]`, 'info');
+            addLog(`Starting AI Auto-Subscribe for ${emails.length} email(s) across ${urls.length} site(s)...`, 'info');
 
-            if (apiUrl) {
-                // REAL BACKEND EXECUTION
-                try {
-                    const response = await fetch(`${apiUrl}/api/subscribe`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-API-Key': apiKey || ''
-                        },
-                        body: JSON.stringify({
-                            emails: emails,
-                            esp: esp,
-                            urls: customUrls,
-                            threads: parseInt(document.getElementById('threadsCount').value),
-                            proxy_mode: document.getElementById('useProxy').value
-                        })
-                    });
+            for (const email of emails) {
+                for (const url of urls) {
+                    if (stopRequested) break;
+                    addLog(`Analyzing & submitting ${email} -> ${url}...`, 'info');
 
-                    const reader = response.body.getReader();
-                    const decoder = new TextDecoder();
-
-                    while (true) {
-                        const { done, value } = await reader.read();
-                        if (done || stopRequested) break;
-                        const lines = decoder.decode(value).split('\n').filter(Boolean);
-                        for (const line of lines) {
-                            try {
-                                const data = JSON.parse(line);
-                                total++;
-                                if (data.status === 'success') {
-                                    success++;
-                                    successfulSubscriptions.push(data);
-                                    addLog(`✓ Subscribed ${data.email} -> ${data.url} (${esp})`, 'success');
-                                } else {
-                                    failed++;
-                                    addLog(`✗ Failed ${data.url}: ${data.reason}`, 'error');
-                                }
-                                updateStats(total, success, failed, data.progress || 50);
-                            } catch (err) {}
-                        }
-                    }
-                } catch (err) {
-                    addLog(`Backend connection error: ${err.message}`, 'error');
-                }
-            } else {
-                // BUILT-IN SIMULATION PREVIEW (When no VPS URL is set yet)
-                const demoTargets = customUrls.length ? customUrls : [
-                    `https://newsletter-alpha-${esp}.com`,
-                    `https://daily-digest-${esp}.io`,
-                    `https://insider-brief-${esp}.org`,
-                    `https://market-pulse-${esp}.net`,
-                    `https://weekly-tech-${esp}.com`
-                ];
-
-                const totalOps = emails.length * demoTargets.length;
-                for (const email of emails) {
-                    for (const url of demoTargets) {
-                        if (stopRequested) break;
-                        await new Promise(r => setTimeout(r, 650));
+                    try {
+                        const res = await fetch('/api/subscribe', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ email, url, esp, geminiKey })
+                        });
+                        const data = await res.json();
                         total++;
-                        const ok = Math.random() > 0.2;
-                        if (ok) {
+
+                        if (data.status === 'success') {
                             success++;
-                            successfulSubscriptions.push({ email, url, esp, status: 'subscribed' });
-                            addLog(`✓ [Simulated] Subscribed ${email} -> ${url} [${esp.toUpperCase()}]`, 'success');
+                            successfulSubscriptions.push(data);
+                            addLog(`✓ Subscribed ${email} -> ${data.url} [${data.esp}]`, 'success');
                         } else {
                             failed++;
-                            addLog(`✗ [Simulated] Skipped ${url} (Captcha / Non-${esp} form)`, 'warn');
+                            addLog(`✗ Skipped ${data.url}: ${data.reason}`, 'warn');
                         }
-                        updateStats(total, success, failed, Math.round((total / totalOps) * 100));
+                    } catch (err) {
+                        total++;
+                        failed++;
+                        addLog(`✗ Network error on ${url}: ${err.message}`, 'error');
                     }
+
+                    updateStats(total, success, failed, Math.round((total / totalOps) * 100));
                 }
-                addLog(`Job finished. Connect your Python VPS worker in Settings (top-right) for live execution.`, 'info');
             }
 
-            isRunning = false;
+            addLog(`Completed! Subscribed: ${success} | Skipped/Failed: ${failed}`, 'info');
             document.getElementById('btnStart').disabled = false;
             document.getElementById('btnStop').disabled = true;
         }
 
-        function stopSubscription() {
-            stopRequested = true;
-            addLog('Stopping process...', 'warn');
-        }
+        function stopSubscription() { stopRequested = true; addLog('Stopping...', 'warn'); }
 
-        function updateStats(total, success, failed, pct) {
-            document.getElementById('statTotal').textContent = total;
-            document.getElementById('statSuccess').textContent = success;
-            document.getElementById('statFailed').textContent = failed;
+        function updateStats(t, s, f, pct) {
+            document.getElementById('statTotal').textContent = t;
+            document.getElementById('statSuccess').textContent = s;
+            document.getElementById('statFailed').textContent = f;
             document.getElementById('progressBar').style.width = `${pct}%`;
         }
 
         function exportSuccessLogs() {
-            if (!successfulSubscriptions.length) return alert("No successful subscriptions to export yet.");
-            const csv = "Email,Website,ESP,Status\n" + successfulSubscriptions.map(r => `${r.email},${r.url},${r.esp},${r.status}`).join("\n");
-            const blob = new Blob([csv], { type: 'text/csv' });
+            if (!successfulSubscriptions.length) return alert("Nothing to export yet.");
+            const csv = "Email,Website,ESP,Status\n" + successfulSubscriptions.map(r => `${r.email},${r.url},${r.esp},subscribed`).join("\n");
             const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = `subscribed_leads_${Date.now()}.csv`;
+            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+            a.download = `pulsedaily_leads_${Date.now()}.csv`;
             a.click();
         }
 
         async function runTechScanner() {
-            const raw = document.getElementById('scanDomainsInput').value.trim();
-            if (!raw) return alert("Paste at least one URL to scan.");
-            const urls = raw.split('\n').map(u => u.trim()).filter(Boolean);
+            const geminiKey = localStorage.getItem('gemini_api_key');
+            if (!geminiKey) return toggleConfigModal();
+
+            const urls = document.getElementById('scanDomainsInput').value.trim().split('\n').map(u => u.trim()).filter(Boolean);
+            if (!urls.length) return alert("Paste at least one website URL.");
+
+            const btn = document.getElementById('btnScan');
             const tbody = document.getElementById('scanResultsTable');
-            tbody.innerHTML = '';
+            btn.disabled = true;
+            btn.textContent = "Scanning with Gemini AI...";
+            tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-cyan-400">Analyzing websites with Gemini AI...</td></tr>';
+            readyScannedUrls = [];
 
-            const apiUrl = localStorage.getItem('esp_api_url');
-            const apiKey = localStorage.getItem('esp_api_key');
-
-            if (apiUrl) {
-                const res = await fetch(`${apiUrl}/api/scan`, {
+            try {
+                const res = await fetch('/api/scan', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey || '' },
-                    body: JSON.stringify({ urls })
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mode: 'scan', urls, geminiKey })
                 });
-                const results = await res.json();
-                results.forEach(r => appendScanRow(tbody, r.url, r.esp, r.endpoint, r.ready));
-            } else {
-                const esps = ['Mailchimp', 'SparkPost', 'Klaviyo', 'SendGrid', 'Brevo', 'Local SMTP'];
-                for (const url of urls) {
-                    await new Promise(r => setTimeout(r, 300));
-                    const detected = esps[Math.floor(Math.random() * esps.length)];
-                    appendScanRow(tbody, url, detected, '/subscribe/post', true);
-                }
+                const data = await res.json();
+                tbody.innerHTML = '';
+
+                (data.results || []).forEach(r => {
+                    if (r.ready) readyScannedUrls.push(r.url);
+                    tbody.innerHTML += `
+                        <tr>
+                            <td class="py-2.5 px-3 font-mono text-slate-300">${r.url}</td>
+                            <td class="py-2.5 px-3 text-cyan-400 font-medium">${r.esp}</td>
+                            <td class="py-2.5 px-3 text-slate-400 font-mono">${r.endpoint}</td>
+                            <td class="py-2.5 px-3 ${r.ready ? 'text-emerald-400' : 'text-amber-400'}">${r.ready ? '● Ready' : '○ Dynamic/Protected'}</td>
+                        </tr>`;
+                });
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-rose-400">Error: ${err.message}</td></tr>`;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Scan Websites with Gemini AI";
             }
         }
 
-        function appendScanRow(tbody, url, esp, endpoint, ready) {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td class="py-2.5 px-3 font-mono text-slate-300">${url}</td>
-                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-medium">${esp}</span></td>
-                <td class="py-2.5 px-3 text-slate-400 font-mono">${endpoint}</td>
-                <td class="py-2.5 px-3 text-emerald-400">${ready ? '● Ready' : '○ Protected'}</td>
-            `;
-            tbody.appendChild(tr);
-        }
-
-        function saveScannedToDb() {
-            alert("Scanned sites saved to your active session! Switch to Auto-Subscribe Engine to run.");
+        function moveReadyToSubscribe() {
+            if (!readyScannedUrls.length) return alert("No ready URLs found in scan.");
+            document.getElementById('customUrls').value = readyScannedUrls.join('\n');
+            switchTab('subscribe');
+            addLog(`Loaded ${readyScannedUrls.length} verified URLs from scanner.`, 'success');
         }
     </script>
 </body>
