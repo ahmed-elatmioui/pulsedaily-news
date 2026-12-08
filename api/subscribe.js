@@ -1,3 +1,48 @@
+const GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-3-flash',
+  'gemini-2.5-flash-lite'
+];
+
+async function callGeminiWithFallback(geminiKey, prompt) {
+  let lastError = 'All Gemini models failed';
+
+  for (const model of GEMINI_MODELS) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`;
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json' }
+        }),
+        signal: AbortSignal.timeout(12000)
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.candidates?.[0]?.content?.parts?.[0]?.text) {
+        return {
+          text: data.candidates[0].content.parts[0].text,
+          usedModel: model
+        };
+      }
+
+      lastError = data.error?.message || `HTTP ${res.status} on ${model}`;
+      if (res.status === 400 && lastError.toLowerCase().includes('api key')) {
+        throw new Error(lastError);
+      }
+    } catch (err) {
+      lastError = err.message;
+      if (lastError.toLowerCase().includes('api key')) throw err;
+    }
+  }
+
+  throw new Error(lastError);
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -10,13 +55,11 @@ export default async function handler(req, res) {
   }
 
   const targetUrl = url.startsWith('http') ? url : `https://${url}`;
-  const geminiEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`;
 
   try {
-    // 1. Fetch target webpage
     const pageRes = await fetch(targetUrl, {
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml'
       },
       signal: AbortSignal.timeout(9000)
@@ -34,12 +77,11 @@ export default async function handler(req, res) {
     const html = await pageRes.text();
     const htmlChunk = html.slice(0, 22000);
 
-    // 2. Ask Gemini AI to extract the exact newsletter form endpoint, method, and payload fields
     const prompt = `You are an automated form parser. Inspect the HTML of ${targetUrl}.
 1. Check if the site uses or is compatible with "${esp}" (if clearly using a completely different ESP, set "espMatch": false, otherwise true).
 2. Find the newsletter subscription <form> or signup endpoint.
 3. Extract the exact submission URL ("actionUrl", resolved relative to ${targetUrl}), HTTP method ("POST" or "GET"), the email input field name ("emailField", e.g., "EMAIL" or "email"), and any required hidden fields ("hiddenFields" object).
-If no static form endpoint exists (e.g., pure JS popup or protected), set "found": false.
+If no static form endpoint exists, set "found": false.
 
 Return ONLY valid JSON:
 {
@@ -55,32 +97,15 @@ Return ONLY valid JSON:
 HTML:
 ${htmlChunk}`;
 
-    const aiRes = await fetch(geminiEndpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: "application/json" }
-      })
-    });
-
-    const aiData = await aiRes.json();
-    if (!aiRes.ok) {
-      return res.status(200).json({
-        status: 'failed',
-        email,
-        url: targetUrl,
-        reason: `Gemini Error: ${aiData.error?.message || 'API failed'}`
-      });
-    }
-
-    const formInfo = JSON.parse(aiData.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+    const { text, usedModel } = await callGeminiWithFallback(geminiKey, prompt);
+    const formInfo = JSON.parse(text || '{}');
 
     if (!formInfo.found || !formInfo.actionUrl) {
       return res.status(200).json({
         status: 'failed',
         email,
         url: targetUrl,
+        model: usedModel,
         reason: 'No static newsletter form detected (JS-rendered or protected)'
       });
     }
@@ -90,11 +115,11 @@ ${htmlChunk}`;
         status: 'failed',
         email,
         url: targetUrl,
+        model: usedModel,
         reason: `ESP mismatch (Detected: ${formInfo.detectedEsp || 'Other'})`
       });
     }
 
-    // 3. Build payload and submit subscription request
     const formData = new URLSearchParams();
     if (formInfo.hiddenFields && typeof formInfo.hiddenFields === 'object') {
       for (const [k, v] of Object.entries(formInfo.hiddenFields)) {
@@ -108,7 +133,7 @@ ${htmlChunk}`;
     const fetchOpts = {
       method,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0',
         'Referer': targetUrl,
         'Origin': new URL(targetUrl).origin
       },
@@ -131,13 +156,15 @@ ${htmlChunk}`;
         status: 'success',
         email,
         url: targetUrl,
-        esp: formInfo.detectedEsp || esp
+        esp: formInfo.detectedEsp || esp,
+        model: usedModel
       });
     } else {
       return res.status(200).json({
         status: 'failed',
         email,
         url: targetUrl,
+        model: usedModel,
         reason: `Form rejected with HTTP ${subRes.status}`
       });
     }
@@ -146,7 +173,7 @@ ${htmlChunk}`;
       status: 'failed',
       email,
       url: targetUrl,
-      reason: err.message?.slice(0, 60) || 'Request timeout'
+      reason: err.message?.slice(0, 80) || 'Request failed'
     });
   }
 }
