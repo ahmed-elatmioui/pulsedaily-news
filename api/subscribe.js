@@ -21,39 +21,31 @@ async function callGeminiWithFallback(geminiKey, prompt) {
       });
 
       const data = await res.json();
-
       if (res.ok && data.candidates?.[0]?.content?.parts?.[0]?.text) {
-        return {
-          text: data.candidates[0].content.parts[0].text,
-          usedModel: model
-        };
+        return { text: data.candidates[0].content.parts[0].text, usedModel: model };
       }
-
       lastError = data.error?.message || `HTTP ${res.status} on ${model}`;
-      if (res.status === 400 && lastError.toLowerCase().includes('api key')) {
-        throw new Error(lastError);
-      }
+      if (res.status === 400 && lastError.toLowerCase().includes('api key')) throw new Error(lastError);
     } catch (err) {
       lastError = err.message;
       if (lastError.toLowerCase().includes('api key')) throw err;
     }
   }
-
   throw new Error(lastError);
 }
 
 async function fetchHtmlSmart(url) {
   const headers = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
-    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-    'Accept-Language': 'en-US,en;q=0.9'
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
   };
 
   const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
-  if (!res.ok) return { ok: false, status: res.status, html: '', finalUrl: url };
+  if (!res.ok) return { ok: false, status: res.status, html: '', finalUrl: url, cookies: '' };
 
   let html = await res.text();
   let finalUrl = res.url || url;
+  let cookies = res.headers.get('set-cookie') || '';
 
   const hasEmailInput = /type=["']email["']|name=["'][^"']*mail/i.test(html);
   if (!hasEmailInput) {
@@ -67,6 +59,7 @@ async function fetchHtmlSmart(url) {
           if (/type=["']email["']|name=["'][^"']*mail/i.test(subHtml)) {
             html = subHtml;
             finalUrl = subPage.url || (base + path);
+            cookies = subPage.headers.get('set-cookie') || cookies;
             break;
           }
         }
@@ -74,7 +67,7 @@ async function fetchHtmlSmart(url) {
     }
   }
 
-  return { ok: true, status: 200, html, finalUrl };
+  return { ok: true, status: 200, html, finalUrl, cookies };
 }
 
 function extractFormContext(html) {
@@ -85,12 +78,9 @@ function extractFormContext(html) {
 }
 
 export default async function handler(req, res) {
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   const { email, url, esp, geminiKey } = req.body;
-
   if (!email || !url || !geminiKey) {
     return res.status(400).json({ status: 'failed', reason: 'Missing email, URL, or Gemini API key' });
   }
@@ -99,28 +89,21 @@ export default async function handler(req, res) {
 
   try {
     const page = await fetchHtmlSmart(targetUrl);
-
     if (!page.ok) {
-      return res.status(200).json({
-        status: 'failed',
-        email,
-        url: targetUrl,
-        reason: `Site returned HTTP ${page.status}`
-      });
+      return res.status(200).json({ status: 'failed', email, url: targetUrl, reason: `HTTP ${page.status}` });
     }
 
     const extractedContext = extractFormContext(page.html);
 
-    const prompt = `You are an automated newsletter form parser. Inspect the extracted scripts, forms, and footer HTML from ${page.finalUrl}.
-1. Identify the Email Service Provider (ESP) or newsletter platform if visible (e.g., Mailchimp, SendGrid, SparkPost, Brevo, Klaviyo, ConvertKit, Substack, Beehiiv, HubSpot, ActiveCampaign, MailerLite, or Custom).
-2. Find the newsletter subscription <form> or signup endpoint.
-3. Extract:
-   - "found": true if a form or endpoint with an email field is present.
-   - "detectedEsp": detected ESP name.
-   - "actionUrl": exact submission URL (resolved against ${page.finalUrl}). If form has no action attribute, use "${page.finalUrl}".
-   - "method": "POST" or "GET" (default "POST").
-   - "emailField": exact name attribute of the email input (e.g., "EMAIL", "email", "fields[email]").
-   - "hiddenFields": object of all hidden input names and their default values.
+    const prompt = `You are an automated newsletter form parser. Inspect the HTML of ${page.finalUrl}.
+Find the newsletter subscription <form> or signup endpoint.
+Extract:
+- "found": true if a real HTML <form> with an email input is present.
+- "detectedEsp": detected ESP name (Mailchimp, ConvertKit, Substack, Beehiiv, Brevo, Klaviyo, SendGrid, HubSpot, ActiveCampaign, MailerLite, or Custom).
+- "actionUrl": exact submission URL (resolved against ${page.finalUrl}).
+- "method": "POST" or "GET" (default "POST").
+- "emailField": exact name attribute of the email input (e.g., "EMAIL", "email").
+- "hiddenFields": object of all hidden input names and their default values.
 
 Return ONLY valid JSON:
 {
@@ -144,7 +127,7 @@ ${extractedContext}`;
         email,
         url: page.finalUrl,
         model: usedModel,
-        reason: 'No static HTML form (JS-only popup)'
+        reason: 'No static HTML form (requires headless browser)'
       });
     }
 
@@ -157,13 +140,22 @@ ${extractedContext}`;
     formData.append(formInfo.emailField || 'email', email);
 
     let submitUrl = formInfo.actionUrl;
-    const method = (formInfo.method || 'POST').toUpperCase();
+    let method = (formInfo.method || 'POST').toUpperCase();
+
+    // Special Direct Mailchimp POST-JSON endpoint (bypasses browser JS requirement!)
+    if (submitUrl.includes('list-manage.com/subscribe/post')) {
+      submitUrl = submitUrl.replace('/subscribe/post', '/subscribe/post-json');
+      formData.append('c', 'jQueryCallback');
+      method = 'GET';
+    }
+
     const fetchOpts = {
       method,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36',
         'Referer': page.finalUrl,
-        'Origin': new URL(page.finalUrl).origin
+        'Origin': new URL(page.finalUrl).origin,
+        ...(page.cookies ? { 'Cookie': page.cookies } : {})
       },
       signal: AbortSignal.timeout(9000)
     };
@@ -178,8 +170,39 @@ ${extractedContext}`;
     }
 
     const subRes = await fetch(submitUrl, fetchOpts);
+    const responseBody = await subRes.text();
+    const lowerBody = responseBody.toLowerCase();
 
-    if (subRes.ok || subRes.status === 302 || subRes.status === 201) {
+    // Verify Mailchimp JSONP explicit response
+    if (submitUrl.includes('post-json')) {
+      if (lowerBody.includes('"result":"success"') || lowerBody.includes('already subscribed')) {
+        return res.status(200).json({
+          status: 'success',
+          email,
+          url: page.finalUrl,
+          esp: 'Mailchimp (Verified)',
+          model: usedModel
+        });
+      } else {
+        const msgMatch = responseBody.match(/"msg":"([^"]+)"/);
+        return res.status(200).json({
+          status: 'failed',
+          email,
+          url: page.finalUrl,
+          model: usedModel,
+          reason: msgMatch ? msgMatch[1].replace(/<[^>]*>/g, '').slice(0, 70) : 'Mailchimp rejected'
+        });
+      }
+    }
+
+    // Strict verification for standard forms: check for confirmation keywords or redirect
+    const successKeywords = ['thank you', 'thanks for subscribing', 'almost finished', 'confirm your email', 'check your inbox', 'successfully subscribed', 'welcome'];
+    const errorKeywords = ['captcha', 'recaptcha', 'forbidden', 'invalid', 'error', 'required', 'blocked'];
+
+    const hasError = errorKeywords.some(w => lowerBody.includes(w)) && !successKeywords.some(w => lowerBody.includes(w));
+    const isConfirmed = subRes.status === 302 || successKeywords.some(w => lowerBody.includes(w));
+
+    if ((subRes.ok || subRes.status === 302) && !hasError && isConfirmed) {
       return res.status(200).json({
         status: 'success',
         email,
@@ -193,7 +216,7 @@ ${extractedContext}`;
         email,
         url: page.finalUrl,
         model: usedModel,
-        reason: `Rejected (HTTP ${subRes.status})`
+        reason: hasError ? 'Blocked by Captcha / Validation' : 'Requires real browser JS execution'
       });
     }
   } catch (err) {
@@ -201,7 +224,7 @@ ${extractedContext}`;
       status: 'failed',
       email,
       url: targetUrl,
-      reason: err.message?.slice(0, 80) || 'Request failed'
+      reason: err.message?.slice(0, 70) || 'Timeout'
     });
   }
 }
