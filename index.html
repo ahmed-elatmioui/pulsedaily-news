@@ -65,6 +65,10 @@
             </div>
 
             <div class="flex items-center gap-2.5">
+                <div class="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] text-xs">
+                    <span id="extDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                    <span id="extText" class="text-slate-400 font-medium">Cloud Mode</span>
+                </div>
                 <div class="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] text-xs">
                     <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
                     <span id="statusText" class="text-slate-300 font-medium">API Key Required</span>
@@ -199,8 +203,16 @@
                             class="w-full rounded-2xl input-dark px-4 py-3 text-xs text-slate-200 placeholder-slate-600 mono"></textarea>
                     </div>
 
-                    <!-- Step 4: Pacing / Delay -->
+                    <!-- Step 4: Execution Mode & Pacing -->
                     <div class="grid grid-cols-2 gap-3 mb-6">
+                        <div class="rounded-2xl input-dark px-3.5 py-2.5">
+                            <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Execution Engine</label>
+                            <select id="executionMode" class="w-full bg-transparent text-xs font-semibold text-cyan-300 focus:outline-none">
+                                <option value="auto" selected class="bg-slate-900">Auto (Chrome Ext if active)</option>
+                                <option value="extension" class="bg-slate-900">Chrome Browser Agent</option>
+                                <option value="cloud" class="bg-slate-900">Vercel Cloud API</option>
+                            </select>
+                        </div>
                         <div class="rounded-2xl input-dark px-3.5 py-2.5">
                             <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Request Delay</label>
                             <select id="delaySelect" class="w-full bg-transparent text-xs font-semibold text-white focus:outline-none">
@@ -208,13 +220,6 @@
                                 <option value="1500" selected class="bg-slate-900">1.5s (Balanced)</option>
                                 <option value="3000" class="bg-slate-900">3.0s (Safe Warmup)</option>
                                 <option value="5000" class="bg-slate-900">5.0s (Stealth)</option>
-                            </select>
-                        </div>
-                        <div class="rounded-2xl input-dark px-3.5 py-2.5">
-                            <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Auto-Save Verified</label>
-                            <select id="autoSaveVault" class="w-full bg-transparent text-xs font-semibold text-emerald-400 focus:outline-none">
-                                <option value="yes" selected class="bg-slate-900">Enabled (Save to Vault)</option>
-                                <option value="no" class="bg-slate-900">Disabled</option>
                             </select>
                         </div>
                     </div>
@@ -252,7 +257,7 @@
                     </div>
                     <div class="card-glass rounded-2xl p-5 border-amber-500/20">
                         <div class="flex items-center justify-between">
-                            <p class="text-xs font-medium text-amber-400">Skipped / JS-Only</p>
+                            <p class="text-xs font-medium text-amber-400">Skipped / Failed</p>
                             <i class="fa-solid fa-shield-halved text-amber-400/70 text-sm"></i>
                         </div>
                         <p id="statFailed" class="text-3xl font-extrabold text-amber-400 mt-2">0</p>
@@ -285,7 +290,7 @@
                     </div>
 
                     <div id="logConsole" class="flex-1 bg-[#03050c] rounded-2xl p-4 mono text-xs overflow-y-auto space-y-2.5 border border-white/[0.06] max-h-[370px]">
-                        <div class="text-slate-400"><span class="text-cyan-400 font-semibold">[System]</span> Enterprise Suite initialized. Configure your Gemini API key in Settings to begin.</div>
+                        <div class="text-slate-400"><span class="text-cyan-400 font-semibold">[System]</span> Enterprise Suite initialized. Load the Chrome Extension Agent for full cookie & form automation.</div>
                     </div>
                 </div>
             </div>
@@ -400,8 +405,50 @@
         let stopRequested = false;
         let successfulSubscriptions = [];
         let readyScannedUrls = [];
+        let extensionAgentConnected = false;
+        const pendingExtTasks = new Map();
 
-        // Initial seed database with verified Mailchimp & newsletter endpoints
+        // Listen for Chrome Extension Bridge messages
+        window.addEventListener('message', (event) => {
+            if (event.source !== window || !event.data || event.data.source !== 'PULSEDAILY_EXT') return;
+            if (event.data.type === 'AGENT_READY') {
+                extensionAgentConnected = true;
+                document.getElementById('extDot').className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
+                document.getElementById('extText').className = "text-emerald-300 font-semibold";
+                document.getElementById('extText').textContent = "Chrome Agent Connected ✓";
+            }
+            if (event.data.type === 'OPTIN_RESULT') {
+                const resolver = pendingExtTasks.get(event.data.taskId);
+                if (resolver) {
+                    pendingExtTasks.delete(event.data.taskId);
+                    resolver(event.data.result);
+                }
+            }
+        });
+
+        function runViaChromeExtension(email, url) {
+            return new Promise((resolve) => {
+                const taskId = 'task_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+                const timeout = setTimeout(() => {
+                    pendingExtTasks.delete(taskId);
+                    resolve({ status: 'failed', email, url, reason: 'Chrome browser tab timeout' });
+                }, 28000);
+
+                pendingExtTasks.set(taskId, (res) => {
+                    clearTimeout(timeout);
+                    resolve(res);
+                });
+
+                window.postMessage({
+                    source: 'PULSEDAILY_WEB',
+                    type: 'RUN_BROWSER_OPTIN',
+                    taskId,
+                    email,
+                    url
+                }, '*');
+            });
+        }
+
         const DEFAULT_VAULT = {
             "Mailchimp": [
                 "https://tldr.tech",
@@ -431,7 +478,7 @@
 
         function addUrlToVault(espName, url) {
             const vault = getVault();
-            const cleanEsp = espName.replace(/\s*\(.*?\)\s*/g, '').trim() || 'Mailchimp';
+            const cleanEsp = espName.replace(/\s*\(.*?\)\s*/g, '').replace('✓', '').trim() || 'Mailchimp';
             if (!vault[cleanEsp]) vault[cleanEsp] = [];
             if (!vault[cleanEsp].includes(url)) {
                 vault[cleanEsp].push(url);
@@ -535,6 +582,10 @@
             if (brand) applyBrand(brand, tagline);
             if (key) updateKeyStatus(true);
             refreshVaultUI();
+
+            setTimeout(() => {
+                window.postMessage({ source: 'PULSEDAILY_WEB', type: 'PING_AGENT' }, '*');
+            }, 600);
         };
 
         function applyBrand(name, tagline) {
@@ -563,7 +614,6 @@
             const reader = new FileReader();
             reader.onload = (e) => {
                 const lines = e.target.result.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-                // Extract clean email even if line is email:password or CSV column
                 const extracted = lines.map(line => {
                     const match = line.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
                     return match ? match[0] : null;
@@ -668,7 +718,13 @@
 
         async function startSubscription() {
             const geminiKey = localStorage.getItem('gemini_api_key');
-            if (!geminiKey) return toggleConfigModal();
+            const execMode = document.getElementById('executionMode').value;
+            const useExtension = (execMode === 'extension') || (execMode === 'auto' && extensionAgentConnected);
+
+            if (!useExtension && !geminiKey) return toggleConfigModal();
+            if (execMode === 'extension' && !extensionAgentConnected) {
+                return alert("Chrome Extension Agent is not detected! Please load the 'chrome-extension' folder in chrome://extensions and refresh this page.");
+            }
 
             const rawEmails = document.getElementById('targetEmails').value.trim().split('\n').filter(Boolean);
             const emails = rawEmails.map(l => {
@@ -679,7 +735,6 @@
             const urls = document.getElementById('customUrls').value.trim().split('\n').map(u => u.trim()).filter(Boolean);
             const esp = document.getElementById('espSelect').value;
             const delayMs = parseInt(document.getElementById('delaySelect').value || '0', 10);
-            const autoSave = document.getElementById('autoSaveVault').value === 'yes';
 
             if (!emails.length) return alert("Please enter or upload at least one valid email.");
             if (!urls.length) return alert("Please enter URLs or click 'Auto-Find with AI' first.");
@@ -692,29 +747,34 @@
             successfulSubscriptions = [];
             const totalOps = emails.length * urls.length;
 
-            addLog(`Campaign started: ${emails.length} seed(s) x ${urls.length} site(s) [${esp}]`, 'info');
+            addLog(`Campaign started via ${useExtension ? 'Chrome Real Browser Agent' : 'Vercel Cloud API'}: ${emails.length} seed(s) x ${urls.length} site(s)`, 'info');
 
             for (const email of emails) {
                 for (const url of urls) {
                     if (stopRequested) break;
-                    addLog(`Submitting ${email} -> ${url}...`, 'info');
+                    addLog(`${useExtension ? '[Chrome Agent]' : '[Cloud]'} Submitting ${email} -> ${url}...`, 'info');
 
                     try {
-                        const res = await fetch('/api/subscribe', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ email, url, esp, geminiKey })
-                        });
-                        const data = await res.json();
-                        total++;
+                        let data;
+                        if (useExtension) {
+                            data = await runViaChromeExtension(email, url);
+                        } else {
+                            const res = await fetch('/api/subscribe', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ email, url, esp, geminiKey })
+                            });
+                            data = await res.json();
+                        }
 
+                        total++;
                         if (data.model) document.getElementById('activeModelBadge').textContent = data.model;
 
                         if (data.status === 'success') {
                             success++;
                             successfulSubscriptions.push(data);
-                            if (autoSave) addUrlToVault(data.esp || esp, data.url);
-                            addLog(`✓ Verified Opt-In: ${email} -> ${data.url} [${data.esp}]`, 'success');
+                            addUrlToVault(esp !== 'any' ? esp : (data.esp || 'Mailchimp'), data.url);
+                            addLog(`✓ Verified Opt-In: ${email} -> ${data.url} [${data.esp || esp}]`, 'success');
                         } else {
                             failed++;
                             addLog(`✗ Skipped ${data.url}: ${data.reason}`, 'warn');
