@@ -66,18 +66,15 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
-                <!-- One-Click Extension Download Button -->
                 <button onclick="downloadExtensionZip()" class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition flex items-center gap-2 cursor-pointer shadow-lg shadow-emerald-500/10">
                     <i class="fa-solid fa-download"></i> <span>Download Chrome Agent</span>
                 </button>
 
-                <!-- Extension Connection Badge -->
                 <div class="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] text-xs">
                     <span id="extDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
                     <span id="extText" class="text-slate-300 font-medium">Agent Not Installed</span>
                 </div>
 
-                <!-- Settings Button -->
                 <button onclick="toggleConfigModal()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-semibold shadow-lg shadow-indigo-500/20 transition flex items-center gap-2 cursor-pointer">
                     <i class="fa-solid fa-sliders"></i> <span>Settings</span>
                 </button>
@@ -219,18 +216,22 @@
                         </select>
                     </div>
 
-                    <!-- Step 3: Target Sites -->
+                    <!-- Step 3: Target Sites + Custom AI Count (1-100) -->
                     <div class="mb-5">
-                        <div class="flex items-center justify-between mb-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                             <label class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
                                 <span class="w-5 h-5 rounded-full bg-purple-500/20 text-purple-400 flex items-center justify-center text-[11px]">3</span>
                                 Target Newsletter URLs
                             </label>
-                            <button id="btnDiscover" onclick="discoverSitesWithGemini()" class="text-xs font-semibold bg-gradient-to-r from-cyan-500/20 to-indigo-500/20 hover:from-cyan-500/30 hover:to-indigo-500/30 text-cyan-300 border border-cyan-500/30 px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer">
-                                <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Find with AI
-                            </button>
+                            <div class="flex items-center gap-1.5">
+                                <input id="discoverCountInput" type="number" min="1" max="100" value="10" title="Number of sites to find (1 - 100)"
+                                    class="w-16 rounded-xl input-dark px-2.5 py-1.5 text-xs text-center text-white font-bold mono">
+                                <button id="btnDiscover" onclick="discoverSitesWithGemini()" class="text-xs font-semibold bg-gradient-to-r from-cyan-500/20 to-indigo-500/20 hover:from-cyan-500/30 hover:to-indigo-500/30 text-cyan-300 border border-cyan-500/30 px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer">
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Find
+                                </button>
+                            </div>
                         </div>
-                        <textarea id="customUrls" rows="4" placeholder="Click 'Auto-Find with AI' or 'Load Saved', or paste URLs here..."
+                        <textarea id="customUrls" rows="4" placeholder="Set count (1-100) & click 'Auto-Find', or paste URLs here..."
                             class="w-full rounded-2xl input-dark px-4 py-3 text-xs text-slate-200 placeholder-slate-600 mono"></textarea>
                     </div>
 
@@ -321,7 +322,7 @@
                     </div>
 
                     <div id="logConsole" class="flex-1 bg-[#03050c] rounded-2xl p-4 mono text-xs overflow-y-auto space-y-2.5 border border-white/[0.06] max-h-[370px]">
-                        <div class="text-slate-400"><span class="text-cyan-400 font-semibold">[System]</span> Ready. Download & load the Chrome Agent extension, then refresh this page.</div>
+                        <div class="text-slate-400"><span class="text-cyan-400 font-semibold">[System]</span> Ready. Choose how many sites to discover (1–100) and click Auto-Find.</div>
                     </div>
                 </div>
             </div>
@@ -464,7 +465,6 @@
         let extensionAgentConnected = false;
         const pendingExtTasks = new Map();
 
-        // Package extension files inside a dedicated "PulseDaily-Chrome-Agent/" folder in the ZIP
         async function downloadExtensionZip() {
             if (typeof JSZip === 'undefined') {
                 return alert('ZIP library still loading, please try again in a moment.');
@@ -724,7 +724,6 @@ async function processSiteOptIn(rawUrl, email) {
             addLog('Chrome Browser Agent connected and ready!', 'success');
         }
 
-        // Listen for Chrome Extension Bridge messages
         window.addEventListener('message', (event) => {
             if (event.source !== window || !event.data || event.data.source !== 'PULSEDAILY_EXT') return;
             if (event.data.type === 'AGENT_READY') {
@@ -896,7 +895,6 @@ async function processSiteOptIn(rawUrl, email) {
             if (key) updateKeyStatus(true);
             refreshVaultUI();
 
-            // Ping extension repeatedly until connected
             const pingInterval = setInterval(() => {
                 if (extensionAgentConnected) {
                     clearInterval(pingInterval);
@@ -1008,22 +1006,27 @@ async function processSiteOptIn(rawUrl, email) {
             if (!geminiKey) return toggleConfigModal();
 
             const esp = document.getElementById('espSelect').value;
+            let count = parseInt(document.getElementById('discoverCountInput').value || '10', 10);
+            if (isNaN(count) || count < 1) count = 1;
+            if (count > 100) count = 100;
+            document.getElementById('discoverCountInput').value = count;
+
             const btn = document.getElementById('btnDiscover');
             btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Searching...';
-            addLog(`Searching & verifying live ${esp} signup forms...`, 'info');
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Finding...';
+            addLog(`Searching for ${count} live ${esp} newsletter signup URLs...`, 'info');
 
             try {
                 const res = await fetch('/api/scan', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ mode: 'discover', esp, geminiKey })
+                    body: JSON.stringify({ mode: 'discover', esp, count, geminiKey })
                 });
                 const data = await res.json();
                 if (data.model) document.getElementById('activeModelBadge').textContent = data.model;
                 if (data.urls && data.urls.length) {
                     document.getElementById('customUrls').value = data.urls.join('\n');
-                    addLog(`Found ${data.urls.length} verified URLs for ${esp}.`, 'success');
+                    addLog(`Found ${data.urls.length} URL(s) for ${esp} (requested: ${count}).`, 'success');
                 } else {
                     addLog(`Error: ${data.error || 'No URLs returned'}`, 'error');
                 }
@@ -1031,7 +1034,7 @@ async function processSiteOptIn(rawUrl, email) {
                 addLog(`Request failed: ${err.message}`, 'error');
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Find with AI';
+                btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Find';
             }
         }
 
@@ -1057,7 +1060,7 @@ async function processSiteOptIn(rawUrl, email) {
             const delayMs = parseInt(document.getElementById('delaySelect').value || '0', 10);
 
             if (!emails.length) return alert("Please enter or upload at least one valid email.");
-            if (!urls.length) return alert("Please enter URLs or click 'Auto-Find with AI' first.");
+            if (!urls.length) return alert("Please enter URLs or click 'Auto-Find' first.");
 
             stopRequested = false;
             document.getElementById('btnStart').disabled = true;
