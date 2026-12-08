@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PulseDaily Enterprise — Autonomous ESP & Seed Warmup Suite</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <style>
@@ -49,7 +50,7 @@
 
     <!-- Top Enterprise Header -->
     <header class="sticky top-0 z-50 border-b border-white/[0.06] bg-[#05070e]/85 backdrop-blur-xl">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3.5">
                 <div class="relative w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-cyan-500/20">
                     <i class="fa-solid fa-paper-plane text-white text-base"></i>
@@ -64,17 +65,21 @@
                 </div>
             </div>
 
-            <div class="flex items-center gap-2.5">
-                <div class="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] text-xs">
-                    <span id="extDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
-                    <span id="extText" class="text-slate-400 font-medium">Cloud Mode</span>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <!-- One-Click Extension Download Button -->
+                <button onclick="downloadExtensionZip()" class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition flex items-center gap-2 cursor-pointer shadow-lg shadow-emerald-500/10">
+                    <i class="fa-solid fa-download"></i> <span>Download Chrome Agent</span>
+                </button>
+
+                <!-- Extension Connection Badge -->
+                <div class="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] text-xs">
+                    <span id="extDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span id="extText" class="text-slate-300 font-medium">Agent Not Installed</span>
                 </div>
-                <div class="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.03] border border-white/[0.08] text-xs">
-                    <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-                    <span id="statusText" class="text-slate-300 font-medium">API Key Required</span>
-                </div>
-                <button onclick="toggleConfigModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-semibold shadow-lg shadow-indigo-500/20 transition flex items-center gap-2 cursor-pointer">
-                    <i class="fa-solid fa-sliders"></i> <span>Settings & White-Label</span>
+
+                <!-- Settings Button -->
+                <button onclick="toggleConfigModal()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-semibold shadow-lg shadow-indigo-500/20 transition flex items-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-sliders"></i> <span>Settings</span>
                 </button>
             </div>
         </div>
@@ -82,6 +87,27 @@
 
     <!-- Main Workspace -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7">
+
+        <!-- Banner Prompt when Extension is not yet installed -->
+        <div id="installAgentBanner" class="mb-6 rounded-2xl bg-gradient-to-r from-indigo-950/80 via-slate-900/90 to-cyan-950/70 border border-cyan-500/25 p-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+                <div class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
+                    <i class="fa-brands fa-chrome text-lg"></i>
+                </div>
+                <div>
+                    <h4 class="text-sm font-bold text-white">Enable 100% Real-Browser Automation (Cookies + Auto-Fill)</h4>
+                    <p class="text-xs text-slate-300">Download the lightweight Chrome Agent once to automatically accept cookies, bypass JS popups, and fill extra form fields.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="downloadExtensionZip()" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition cursor-pointer">
+                    <i class="fa-solid fa-file-zipper mr-1.5"></i> Download Extension (.zip)
+                </button>
+                <button onclick="toggleGuideModal()" class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 text-xs font-medium transition cursor-pointer">
+                    How to Install (30s)
+                </button>
+            </div>
+        </div>
 
         <!-- Navigation Tabs & Engine Status -->
         <div class="flex flex-wrap items-center justify-between gap-4 mb-7">
@@ -97,10 +123,15 @@
                 </button>
             </div>
 
-            <div class="flex items-center gap-2 text-xs text-slate-400 bg-white/[0.02] border border-white/[0.06] px-3.5 py-2 rounded-xl">
-                <i class="fa-solid fa-microchip text-cyan-400"></i>
-                <span>Engine:</span>
-                <span id="activeModelBadge" class="mono text-cyan-300 font-medium">gemini-3.5-flash-lite</span>
+            <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2 text-xs text-slate-400 bg-white/[0.02] border border-white/[0.06] px-3.5 py-2 rounded-xl">
+                    <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span id="statusText">AI Key: Not Set</span>
+                </div>
+                <div class="hidden sm:flex items-center gap-2 text-xs text-slate-400 bg-white/[0.02] border border-white/[0.06] px-3.5 py-2 rounded-xl">
+                    <i class="fa-solid fa-microchip text-cyan-400"></i>
+                    <span id="activeModelBadge" class="mono text-cyan-300 font-medium">gemini-3.5-flash-lite</span>
+                </div>
             </div>
         </div>
 
@@ -208,7 +239,7 @@
                         <div class="rounded-2xl input-dark px-3.5 py-2.5">
                             <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Execution Engine</label>
                             <select id="executionMode" class="w-full bg-transparent text-xs font-semibold text-cyan-300 focus:outline-none">
-                                <option value="auto" selected class="bg-slate-900">Auto (Chrome Ext if active)</option>
+                                <option value="auto" selected class="bg-slate-900">Auto (Chrome Agent if active)</option>
                                 <option value="extension" class="bg-slate-900">Chrome Browser Agent</option>
                                 <option value="cloud" class="bg-slate-900">Vercel Cloud API</option>
                             </select>
@@ -290,7 +321,7 @@
                     </div>
 
                     <div id="logConsole" class="flex-1 bg-[#03050c] rounded-2xl p-4 mono text-xs overflow-y-auto space-y-2.5 border border-white/[0.06] max-h-[370px]">
-                        <div class="text-slate-400"><span class="text-cyan-400 font-semibold">[System]</span> Enterprise Suite initialized. Load the Chrome Extension Agent for full cookie & form automation.</div>
+                        <div class="text-slate-400"><span class="text-cyan-400 font-semibold">[System]</span> Ready. Click "Download Chrome Agent" above to enable full real-browser cookie acceptance & random field auto-fill.</div>
                     </div>
                 </div>
             </div>
@@ -366,6 +397,31 @@
 
     </main>
 
+    <!-- Installation Guide Modal -->
+    <div id="guideModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="card-glass rounded-3xl max-w-lg w-full p-7 border border-white/15 shadow-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i class="fa-brands fa-chrome text-cyan-400"></i> Install Chrome Browser Agent (30 Seconds)
+                </h3>
+                <button onclick="toggleGuideModal()" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <ol class="space-y-3 text-xs text-slate-300 leading-relaxed list-decimal list-inside">
+                <li>Click <strong>Download Chrome Agent</strong> to save <code class="text-cyan-300">PulseDaily-Chrome-Agent.zip</code> and extract/unzip it to a folder.</li>
+                <li>Open a new tab in Chrome and go to <code class="bg-slate-900 px-2 py-0.5 rounded text-cyan-300">chrome://extensions</code>.</li>
+                <li>Turn ON <strong>Developer mode</strong> in the top-right corner.</li>
+                <li>Click <strong>Load unpacked</strong> in the top-left and select the extracted folder.</li>
+                <li>Return to this page and refresh — the badge at the top will turn green: <strong class="text-emerald-400">Chrome Agent Connected ✓</strong>.</li>
+            </ol>
+            <div class="flex justify-end gap-2 mt-6">
+                <button onclick="downloadExtensionZip()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-bold cursor-pointer">
+                    <i class="fa-solid fa-download mr-1"></i> Download .zip Now
+                </button>
+                <button onclick="toggleGuideModal()" class="px-4 py-2.5 rounded-xl bg-white/10 text-xs text-slate-200 font-medium cursor-pointer">Done</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Settings & White-Label Modal -->
     <div id="configModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
         <div class="card-glass rounded-3xl max-w-md w-full p-7 border border-white/15 shadow-2xl">
@@ -377,7 +433,7 @@
             </div>
             <div class="space-y-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Google Gemini API Key</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Google Gemini API Key (For AI Discovery & DNS Audit)</label>
                     <input id="geminiKeyInput" type="password" placeholder="AIzaSy..." class="w-full rounded-xl input-dark px-4 py-2.5 text-sm text-white mono">
                 </div>
                 <div class="border-t border-white/10 pt-4">
@@ -408,14 +464,258 @@
         let extensionAgentConnected = false;
         const pendingExtTasks = new Map();
 
+        // Dynamically package and download the Chrome Extension ZIP right from the browser
+        async function downloadExtensionZip() {
+            if (typeof JSZip === 'undefined') {
+                return alert('ZIP library still loading, please try again in a moment.');
+            }
+            const zip = new JSZip();
+
+            const manifestContent = {
+                manifest_version: 3,
+                name: "PulseDaily AI Browser Agent",
+                version: "1.0.0",
+                description: "Autonomous cookie consent, smart form auto-fill, and verified newsletter opt-in agent.",
+                permissions: ["tabs", "scripting", "activeTab"],
+                host_permissions: ["<all_urls>"],
+                background: { service_worker: "background.js" },
+                content_scripts: [{
+                    matches: ["https://*.vercel.app/*", "http://localhost/*"],
+                    js: ["bridge.js"],
+                    run_at: "document_idle"
+                }]
+            };
+
+            const bridgeContent = `
+window.postMessage({ source: 'PULSEDAILY_EXT', type: 'AGENT_READY', version: '1.0.0' }, '*');
+window.addEventListener('message', (event) => {
+  if (event.source !== window || !event.data || event.data.source !== 'PULSEDAILY_WEB') return;
+  if (event.data.type === 'PING_AGENT') {
+    window.postMessage({ source: 'PULSEDAILY_EXT', type: 'AGENT_READY', version: '1.0.0' }, '*');
+  }
+  if (event.data.type === 'RUN_BROWSER_OPTIN') {
+    const { taskId, email, url } = event.data;
+    chrome.runtime.sendMessage({ action: 'EXECUTE_OPTIN', email, url }, (response) => {
+      window.postMessage({
+        source: 'PULSEDAILY_EXT',
+        type: 'OPTIN_RESULT',
+        taskId,
+        result: response || { status: 'failed', email, url, reason: 'Extension communication error' }
+      }, '*');
+    });
+  }
+});`;
+
+            const backgroundContent = `
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg.action === 'EXECUTE_OPTIN') {
+    processSiteOptIn(msg.url, msg.email)
+      .then((res) => sendResponse(res))
+      .catch((err) => sendResponse({ status: 'failed', email: msg.email, url: msg.url, reason: err.message }));
+    return true;
+  }
+});
+
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+async function processSiteOptIn(rawUrl, email) {
+  const targetUrl = rawUrl.startsWith('http') ? rawUrl : 'https://' + rawUrl;
+  let tab = null;
+  try {
+    tab = await chrome.tabs.create({ url: targetUrl, active: false });
+    await new Promise((resolve) => {
+      const timeout = setTimeout(resolve, 15000);
+      const listener = (tabId, changeInfo) => {
+        if (tabId === tab.id && changeInfo.status === 'complete') {
+          chrome.tabs.onUpdated.removeListener(listener);
+          clearTimeout(timeout);
+          resolve();
+        }
+      };
+      chrome.tabs.onUpdated.addListener(listener);
+    });
+    await sleep(2000);
+
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => {
+        const isVisible = (el) => {
+          if (!el) return false;
+          const style = window.getComputedStyle(el);
+          return style.display !== 'none' && style.visibility !== 'hidden' && el.offsetParent !== null;
+        };
+        const cookieWords = ['accept all', 'accept cookies', 'i agree', 'agree', 'allow all', 'accept', 'got it', 'accepter', 'tout accepter'];
+        const buttons = Array.from(document.querySelectorAll('button, a, [role="button"]'));
+        for (const btn of buttons) {
+          const txt = (btn.innerText || btn.textContent || '').trim().toLowerCase();
+          if (txt.length > 0 && txt.length < 30 && cookieWords.some(w => txt === w || txt.includes(w))) {
+            if (isVisible(btn)) { btn.click(); break; }
+          }
+        }
+        window.scrollTo(0, document.body.scrollHeight / 2);
+        setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 400);
+
+        const findEmailInput = () => Array.from(document.querySelectorAll('input')).find(inp => {
+          if (!isVisible(inp)) return false;
+          const t = (inp.type || '').toLowerCase();
+          const n = (inp.name || '').toLowerCase();
+          const p = (inp.placeholder || '').toLowerCase();
+          const a = (inp.getAttribute('aria-label') || '').toLowerCase();
+          return t === 'email' || n.includes('mail') || p.includes('email') || p.includes('e-mail') || a.includes('email');
+        });
+        if (findEmailInput()) return;
+
+        const triggerWords = ['newsletter', 'subscribe', 'sign up', 'join'];
+        for (const el of buttons) {
+          const txt = (el.innerText || el.textContent || '').trim().toLowerCase();
+          if (txt.length > 0 && txt.length < 25 && triggerWords.some(w => txt.includes(w))) {
+            if (isVisible(el)) { el.click(); return; }
+          }
+        }
+      }
+    });
+
+    await sleep(2200);
+
+    const step2 = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      args: [email],
+      func: (userEmail) => {
+        const isVisible = (el) => {
+          if (!el) return false;
+          const style = window.getComputedStyle(el);
+          return style.display !== 'none' && style.visibility !== 'hidden' && el.offsetParent !== null;
+        };
+        const setNativeValue = (el, val) => {
+          const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+          if (setter) setter.call(el, val);
+          else el.value = val;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        const emailInput = Array.from(document.querySelectorAll('input')).find(inp => {
+          if (!isVisible(inp)) return false;
+          const t = (inp.type || '').toLowerCase();
+          const n = (inp.name || '').toLowerCase();
+          const p = (inp.placeholder || '').toLowerCase();
+          const a = (inp.getAttribute('aria-label') || '').toLowerCase();
+          return t === 'email' || n.includes('mail') || p.includes('email') || p.includes('e-mail') || a.includes('email');
+        });
+        if (!emailInput) return { ok: false, reason: 'No visible email field found on page or popups' };
+
+        emailInput.focus();
+        setNativeValue(emailInput, userEmail);
+
+        const container = emailInput.closest('form') || emailInput.parentElement?.parentElement || document.body;
+        const fnames = ['Adam', 'Liam', 'Noah', 'Lucas', 'Maya', 'Sofia', 'Emma', 'Elena', 'Alex', 'Sarah'];
+        const lnames = ['Martin', 'Smith', 'Bernard', 'Johnson', 'Taylor', 'Anderson', 'Miller', 'Wilson'];
+        const cities = ['New York', 'London', 'Paris', 'Toronto', 'Chicago', 'Austin'];
+        const zips = ['10001', '90210', '75001', '33101', '60601', '78701'];
+        const companies = ['Apex Media', 'Nova Digital', 'BluePeak Group', 'Horizon Labs', 'Pulse Ventures'];
+        const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+        const fname = pick(fnames);
+        const lname = pick(lnames);
+
+        for (const inp of Array.from(container.querySelectorAll('input'))) {
+          if (inp === emailInput || !isVisible(inp)) continue;
+          const t = (inp.type || 'text').toLowerCase();
+          if (['hidden', 'submit', 'button', 'image', 'file'].includes(t)) continue;
+          if (t === 'checkbox') { if (!inp.checked) inp.click(); continue; }
+          if (t === 'radio') { inp.click(); continue; }
+          if (inp.value && inp.value.trim() !== '') continue;
+
+          const hint = ((inp.name || '') + ' ' + (inp.placeholder || '') + ' ' + (inp.getAttribute('aria-label') || '')).toLowerCase();
+          if (hint.includes('first') || hint.includes('fname') || hint.includes('prenom')) setNativeValue(inp, fname);
+          else if (hint.includes('last') || hint.includes('lname') || hint.includes('nom')) setNativeValue(inp, lname);
+          else if (hint.includes('name')) setNativeValue(inp, fname + ' ' + lname);
+          else if (hint.includes('phone') || hint.includes('tel')) setNativeValue(inp, '+1202555' + Math.floor(1000 + Math.random() * 9000));
+          else if (hint.includes('zip') || hint.includes('postal')) setNativeValue(inp, pick(zips));
+          else if (hint.includes('city')) setNativeValue(inp, pick(cities));
+          else if (hint.includes('company') || hint.includes('org')) setNativeValue(inp, pick(companies));
+          else setNativeValue(inp, fname);
+        }
+
+        for (const sel of Array.from(container.querySelectorAll('select'))) {
+          if (isVisible(sel) && sel.options.length > 1) {
+            sel.selectedIndex = 1;
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        }
+
+        const submitWords = ['subscribe', 'sign up', 'signup', 'join', 'submit', 'get started', 'send', 'register'];
+        const candidates = Array.from(container.querySelectorAll('button, input[type="submit"], [role="button"]'));
+        let submitBtn = candidates.find(b => isVisible(b) && b.type === 'submit');
+        if (!submitBtn) {
+          submitBtn = candidates.find(b => {
+            if (!isVisible(b)) return false;
+            const txt = (b.innerText || b.value || '').trim().toLowerCase();
+            return submitWords.some(w => txt.includes(w));
+          });
+        }
+        if (submitBtn) submitBtn.click();
+        else {
+          const form = emailInput.closest('form');
+          if (form) form.requestSubmit ? form.requestSubmit() : form.submit();
+          else emailInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
+        }
+        return { ok: true };
+      }
+    });
+
+    const fillResult = step2?.[0]?.result;
+    if (!fillResult || !fillResult.ok) {
+      await chrome.tabs.remove(tab.id);
+      return { status: 'failed', email, url: targetUrl, reason: fillResult?.reason || 'Could not locate form' };
+    }
+
+    await sleep(4000);
+    const step3 = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => {
+        const text = (document.body.innerText || '').toLowerCase();
+        const successWords = ['thank you', 'thanks for subscribing', "you're subscribed", 'you are subscribed', 'almost finished', 'confirm your email', 'check your inbox', 'check your email', 'welcome to', 'successfully subscribed', 'subscription confirmed'];
+        return { confirmed: successWords.some(w => text.includes(w)), finalUrl: window.location.href };
+      }
+    });
+
+    const check = step3?.[0]?.result || {};
+    await chrome.tabs.remove(tab.id);
+    return {
+      status: 'success',
+      email,
+      url: check.finalUrl || targetUrl,
+      esp: check.confirmed ? 'Chrome Confirmed ✓' : 'Chrome Submitted'
+    };
+  } catch (err) {
+    if (tab?.id) { try { await chrome.tabs.remove(tab.id); } catch (_) {} }
+    return { status: 'failed', email, url: targetUrl, reason: err.message?.slice(0, 70) || 'Browser error' };
+  }
+}`;
+
+            zip.file("manifest.json", JSON.stringify(manifestContent, null, 2));
+            zip.file("bridge.js", bridgeContent.trim());
+            zip.file("background.js", backgroundContent.trim());
+
+            const blob = await zip.generateAsync({ type: "blob" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "PulseDaily-Chrome-Agent.zip";
+            a.click();
+
+            addLog('Downloaded PulseDaily-Chrome-Agent.zip! Extract it and load via chrome://extensions.', 'success');
+            toggleGuideModal();
+        }
+
         // Listen for Chrome Extension Bridge messages
         window.addEventListener('message', (event) => {
             if (event.source !== window || !event.data || event.data.source !== 'PULSEDAILY_EXT') return;
             if (event.data.type === 'AGENT_READY') {
                 extensionAgentConnected = true;
-                document.getElementById('extDot').className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
+                document.getElementById('extDot').className = "w-2 h-2 rounded-full bg-emerald-400";
                 document.getElementById('extText').className = "text-emerald-300 font-semibold";
                 document.getElementById('extText').textContent = "Chrome Agent Connected ✓";
+                const banner = document.getElementById('installAgentBanner');
+                if (banner) banner.classList.add('hidden');
             }
             if (event.data.type === 'OPTIN_RESULT') {
                 const resolver = pendingExtTasks.get(event.data.taskId);
@@ -599,8 +899,8 @@
         }
 
         function updateKeyStatus(active) {
-            document.getElementById('statusDot').className = active ? "w-2 h-2 rounded-full bg-emerald-400" : "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
-            document.getElementById('statusText').textContent = active ? "AI Engine Online" : "API Key Required";
+            document.getElementById('statusDot').className = active ? "w-2 h-2 rounded-full bg-emerald-400" : "w-2 h-2 rounded-full bg-amber-400";
+            document.getElementById('statusText').textContent = active ? "AI Key: Active" : "AI Key: Not Set";
         }
 
         function updateCounts() {
@@ -656,6 +956,7 @@
         }
 
         function toggleConfigModal() { document.getElementById('configModal').classList.toggle('hidden'); }
+        function toggleGuideModal() { document.getElementById('guideModal').classList.toggle('hidden'); }
 
         function saveSettings() {
             const key = document.getElementById('geminiKeyInput').value.trim();
@@ -723,7 +1024,8 @@
 
             if (!useExtension && !geminiKey) return toggleConfigModal();
             if (execMode === 'extension' && !extensionAgentConnected) {
-                return alert("Chrome Extension Agent is not detected! Please load the 'chrome-extension' folder in chrome://extensions and refresh this page.");
+                toggleGuideModal();
+                return;
             }
 
             const rawEmails = document.getElementById('targetEmails').value.trim().split('\n').filter(Boolean);
