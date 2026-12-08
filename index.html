@@ -407,10 +407,10 @@
                 <button onclick="toggleGuideModal()" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <ol class="space-y-3 text-xs text-slate-300 leading-relaxed list-decimal list-inside">
-                <li>Click <strong>Download Chrome Agent</strong> to save <code class="text-cyan-300">PulseDaily-Chrome-Agent.zip</code> and extract/unzip it to a folder.</li>
+                <li>Click <strong>Download Chrome Agent</strong> to save <code class="text-cyan-300">PulseDaily-Chrome-Agent.zip</code> and extract it — you will get the folder <code class="text-emerald-300">PulseDaily-Chrome-Agent</code>.</li>
                 <li>Open a new tab in Chrome and go to <code class="bg-slate-900 px-2 py-0.5 rounded text-cyan-300">chrome://extensions</code>.</li>
                 <li>Turn ON <strong>Developer mode</strong> in the top-right corner.</li>
-                <li>Click <strong>Load unpacked</strong> in the top-left and select the extracted folder.</li>
+                <li>Click <strong>Load unpacked</strong> in the top-left and select the <code class="text-emerald-300">PulseDaily-Chrome-Agent</code> folder.</li>
                 <li>Return to this page and refresh — the badge at the top will turn green: <strong class="text-emerald-400">Chrome Agent Connected ✓</strong>.</li>
             </ol>
             <div class="flex justify-end gap-2 mt-6">
@@ -464,12 +464,13 @@
         let extensionAgentConnected = false;
         const pendingExtTasks = new Map();
 
-        // Dynamically package and download the Chrome Extension ZIP right from the browser
+        // Package extension files inside a dedicated "PulseDaily-Chrome-Agent/" folder in the ZIP
         async function downloadExtensionZip() {
             if (typeof JSZip === 'undefined') {
                 return alert('ZIP library still loading, please try again in a moment.');
             }
             const zip = new JSZip();
+            const folder = zip.folder("PulseDaily-Chrome-Agent");
 
             const manifestContent = {
                 manifest_version: 3,
@@ -692,9 +693,9 @@ async function processSiteOptIn(rawUrl, email) {
   }
 }`;
 
-            zip.file("manifest.json", JSON.stringify(manifestContent, null, 2));
-            zip.file("bridge.js", bridgeContent.trim());
-            zip.file("background.js", backgroundContent.trim());
+            folder.file("manifest.json", JSON.stringify(manifestContent, null, 2));
+            folder.file("bridge.js", bridgeContent.trim());
+            folder.file("background.js", backgroundContent.trim());
 
             const blob = await zip.generateAsync({ type: "blob" });
             const a = document.createElement("a");
@@ -702,7 +703,7 @@ async function processSiteOptIn(rawUrl, email) {
             a.download = "PulseDaily-Chrome-Agent.zip";
             a.click();
 
-            addLog('Downloaded PulseDaily-Chrome-Agent.zip! Extract it and load via chrome://extensions.', 'success');
+            addLog('Downloaded PulseDaily-Chrome-Agent.zip (contains folder PulseDaily-Chrome-Agent).', 'success');
             toggleGuideModal();
         }
 
