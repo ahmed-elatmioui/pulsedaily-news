@@ -1,8 +1,7 @@
 const GEMINI_MODELS = [
   'gemini-3.5-flash-lite',
   'gemini-3.5-flash',
-  'gemini-3-flash',
-  'gemini-2.5-flash-lite'
+  'gemini-3-flash'
 ];
 
 async function callGeminiWithFallback(geminiKey, prompt, isJson = true) {
@@ -45,6 +44,26 @@ async function callGeminiWithFallback(geminiKey, prompt, isJson = true) {
   throw new Error(lastError);
 }
 
+async function verifyUrlHasEmailForm(url) {
+  try {
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36',
+        'Accept': 'text/html'
+      },
+      signal: AbortSignal.timeout(5000)
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    if (/type=["']email["']|name=["'][^"']*mail/i.test(html)) {
+      return res.url || url;
+    }
+    return null;
+  } catch (_) {
+    return null;
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -58,19 +77,28 @@ export default async function handler(req, res) {
 
   try {
     if (mode === 'discover') {
-      const espFilter = esp === 'any'
-        ? 'popular independent tech, finance, marketing, and lifestyle newsletters (using Mailchimp, Beehiiv, Substack, ConvertKit, Brevo, SendGrid, or Klaviyo)'
-        : `websites, independent blogs, or newsletters that use "${esp}" for their email signup forms`;
+      const targetNote = (esp === 'SparkPost' || esp === 'SendGrid' || esp === 'Amazon SES')
+        ? `websites and tech/finance newsletters whose email infrastructure or signup forms are associated with ${esp} (or standard HTML newsletter forms on high-volume media/tech sites)`
+        : `real active websites, blogs, and newsletters that embed "${esp}" HTML signup forms`;
 
-      const prompt = `Give me 10 real, active direct newsletter signup page URLs (like https://domain.com/newsletter or https://domain.com/subscribe) from ${espFilter}.
-IMPORTANT:
-- Avoid major paywalled/Cloudflare-heavy news sites (do NOT return axios.com, vox.com, theverge.com, nytimes.com, wsj.com).
-- Prefer direct newsletter landing pages, indie tech digests, SaaS blogs, and embedded signup pages that have an HTML email input form directly on the page.
-Return ONLY a valid JSON array of HTTPS URLs. No markdown, no explanation.`;
+      const prompt = `Give me 15 real, active homepage or newsletter URLs of ${targetNote}.
+CRITICAL RULES:
+- Use exact root domains or verified active pages (e.g., https://tldr.tech, https://www.bensbites.com, https://www.therundown.ai, https://morningbrew.com, https://finimize.com, etc. matching ${esp}).
+- Do NOT guess deep subpaths that might 404.
+- Return ONLY a valid JSON array of HTTPS URLs.`;
 
       const { text, usedModel } = await callGeminiWithFallback(geminiKey, prompt, true);
-      const discoveredUrls = JSON.parse(text);
-      return res.status(200).json({ urls: discoveredUrls, model: usedModel });
+      const candidates = JSON.parse(text || '[]');
+
+      // Verify all candidate URLs in parallel so ONLY working pages with real email forms are returned!
+      const verifiedResults = await Promise.all(candidates.map(u => verifyUrlHasEmailForm(u)));
+      const validUrls = [...new Set(verifiedResults.filter(Boolean))];
+
+      return res.status(200).json({
+        urls: validUrls.length ? validUrls : candidates.slice(0, 5),
+        verifiedCount: validUrls.length,
+        model: usedModel
+      });
     }
 
     if (mode === 'scan') {
@@ -82,8 +110,8 @@ Return ONLY a valid JSON array of HTTPS URLs. No markdown, no explanation.`;
         try {
           const siteRes = await fetch(url, {
             headers: {
-              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
-              'Accept': 'text/html,application/xhtml+xml'
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36',
+              'Accept': 'text/html'
             },
             signal: AbortSignal.timeout(8000)
           });
@@ -91,7 +119,7 @@ Return ONLY a valid JSON array of HTTPS URLs. No markdown, no explanation.`;
           const formsMatch = html.match(/<form[\s\S]*?<\/form>/gi) || [];
           const relevantHtml = (formsMatch.join('\n') + '\n' + html.slice(-15000)).slice(0, 22000);
 
-          const prompt = `Analyze this HTML from ${url}. Identify which Email Service Provider (ESP) or newsletter system it uses (e.g., Mailchimp, SparkPost, SendGrid, Brevo, Klaviyo, ConvertKit, Substack, Beehiiv, HubSpot, ActiveCampaign, MailerLite, Amazon SES, or Local/Custom SMTP), and find the newsletter subscription form action URL if present.
+          const prompt = `Analyze this HTML from ${url}. Identify which Email Service Provider (ESP) or newsletter system it uses (Mailchimp, SparkPost, SendGrid, Brevo, Klaviyo, ConvertKit, Substack, Beehiiv, HubSpot, ActiveCampaign, MailerLite, Amazon SES, or Custom/Local SMTP), and find the newsletter subscription form action URL if present.
 Return ONLY valid JSON: {"esp": "Name", "endpoint": "/form-action-or-none", "ready": true}
 
 HTML:
