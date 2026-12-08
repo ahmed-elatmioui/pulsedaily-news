@@ -1,3 +1,52 @@
+const GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-3-flash',
+  'gemini-2.5-flash-lite'
+];
+
+async function callGeminiWithFallback(geminiKey, prompt, isJson = true) {
+  let lastError = 'All Gemini models failed';
+
+  for (const model of GEMINI_MODELS) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`;
+    try {
+      const body = {
+        contents: [{ parts: [{ text: prompt }] }],
+        ...(isJson ? { generationConfig: { responseMimeType: 'application/json' } } : {})
+      };
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(12000)
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.candidates?.[0]?.content?.parts?.[0]?.text) {
+        return {
+          text: data.candidates[0].content.parts[0].text,
+          usedModel: model
+        };
+      }
+
+      lastError = data.error?.message || `HTTP ${res.status} on ${model}`;
+      // If API key itself is invalid, stop immediately
+      if (res.status === 400 && lastError.toLowerCase().includes('api key')) {
+        throw new Error(lastError);
+      }
+      // Otherwise (404 deprecated model, 429 quota exceeded, 503 overloaded), try next model!
+    } catch (err) {
+      lastError = err.message;
+      if (lastError.toLowerCase().includes('api key')) throw err;
+    }
+  }
+
+  throw new Error(lastError);
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -9,63 +58,40 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Gemini API Key is required' });
   }
 
-  const geminiEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`;
-
   try {
-    // MODE 1: Ask Gemini to find real websites using a specific ESP
+    // MODE 1: Discover websites using a specific ESP
     if (mode === 'discover') {
-      const prompt = `List 8 real, popular websites, blogs, or tech newsletters that are well-known to use "${esp}" for their email newsletters. Return ONLY a valid JSON array of HTTPS URLs (e.g. ["https://example.com", "https://example2.com"]). Do not include markdown or extra text.`;
+      const prompt = `List 8 real, active websites, media outlets, or tech newsletters that use "${esp}" for their email newsletters. Return ONLY a valid JSON array of HTTPS URLs (e.g. ["https://example.com", "https://example2.com"]). No markdown, no extra text.`;
 
-      const aiRes = await fetch(geminiEndpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json" }
-        })
-      });
-
-      const aiData = await aiRes.json();
-      if (!aiRes.ok) {
-        return res.status(aiRes.status).json({ error: aiData.error?.message || 'Gemini API error' });
-      }
-
-      const text = aiData.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+      const { text, usedModel } = await callGeminiWithFallback(geminiKey, prompt, true);
       const discoveredUrls = JSON.parse(text);
-      return res.status(200).json({ urls: discoveredUrls });
+      return res.status(200).json({ urls: discoveredUrls, model: usedModel });
     }
 
-    // MODE 2: Scan given URLs using HTML fetch + Gemini analysis
+    // MODE 2: Scan given URLs
     if (mode === 'scan') {
       const results = [];
+      let activeModel = '';
 
-      for (let rawUrl of (urls || [])) {
+      for (const rawUrl of (urls || [])) {
         const url = rawUrl.startsWith('http') ? rawUrl : `https://${rawUrl}`;
         try {
           const siteRes = await fetch(url, {
-            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0.0.0' },
+            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0.0.0' },
             signal: AbortSignal.timeout(8000)
           });
           const html = await siteRes.text();
-          const snippet = html.slice(0, 18000); // Send first 18KB of HTML to Gemini
+          const snippet = html.slice(0, 18000);
 
-          const prompt = `Analyze this HTML snippet from ${url}. Identify which Email Service Provider (ESP) or newsletter system it uses (e.g., Mailchimp, SparkPost, SendGrid, Brevo, Klaviyo, ConvertKit, Substack, Beehiiv, HubSpot, ActiveCampaign, MailerLite, Amazon SES, or Custom/Local SMTP), and find the newsletter subscription form action URL if present.
-Return ONLY valid JSON: {"esp": "Name", "endpoint": "/form-action-or-none", "ready": true_or_false}
+          const prompt = `Analyze this HTML snippet from ${url}. Identify which Email Service Provider (ESP) or newsletter system it uses (e.g., Mailchimp, SparkPost, SendGrid, Brevo, Klaviyo, ConvertKit, Substack, Beehiiv, HubSpot, ActiveCampaign, MailerLite, Amazon SES, or Local/Custom SMTP), and find the newsletter subscription form action URL if present.
+Return ONLY valid JSON: {"esp": "Name", "endpoint": "/form-action-or-none", "ready": true}
 
 HTML:
 ${snippet}`;
 
-          const aiRes = await fetch(geminiEndpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { responseMimeType: "application/json" }
-            })
-          });
-
-          const aiData = await aiRes.json();
-          const parsed = JSON.parse(aiData.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+          const { text, usedModel } = await callGeminiWithFallback(geminiKey, prompt, true);
+          activeModel = usedModel;
+          const parsed = JSON.parse(text || '{}');
 
           results.push({
             url,
@@ -83,7 +109,7 @@ ${snippet}`;
         }
       }
 
-      return res.status(200).json({ results });
+      return res.status(200).json({ results, model: activeModel });
     }
 
     return res.status(400).json({ error: 'Invalid mode' });
